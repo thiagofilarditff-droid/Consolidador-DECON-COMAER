@@ -1,0 +1,22 @@
+[project]
+name = "consolidador-decon-comaer"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "python-docx>=1.1",
+  "lxml>=5",
+  "pydantic>=2",
+  "python-multipart>=0.0.9",
+  "uvicorn>=0.29",
+]
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: testes lentos (conversão com LibreOffice)"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
