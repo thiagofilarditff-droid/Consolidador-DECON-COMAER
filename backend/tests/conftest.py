@@ -36,3 +36,14 @@ def carregar_fonte(tipo, path):
 @pytest.fixture(scope="session")
 def fontes_parsed(fontes):
     return {k: carregar_fonte(k, v) for k, v in fontes.items()}
+
+
+@pytest.fixture(scope="session")
+def project_completo(fontes):
+    from app.ingest.builder import apply_source, ingest_source, new_project
+
+    p = new_project()
+    for path in fontes.values():
+        fonte, av = ingest_source(path.name, path.read_bytes())
+        p = apply_source(p, fonte, av)
+    return p
