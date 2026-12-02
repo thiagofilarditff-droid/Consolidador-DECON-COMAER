@@ -65,6 +65,6 @@ def apply_source(project: Project, fonte: Fonte, avisos: list[Aviso]) -> Project
     detectado, av_periodo = detect_periodo(p.fontes)
     p.avisos += [a.model_copy(update={"origem": ORIGEM_PERIODO}) for a in av_periodo]
     p.periodo_detectado = detectado
-    if p.periodo is None:
-        p.periodo = detectado
+    if p.periodo is None or not p.periodo_manual:
+        p.periodo = detectado or p.periodo
     return renumber(p)

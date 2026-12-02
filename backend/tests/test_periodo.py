@@ -19,3 +19,11 @@ def test_sem_fontes():
 
 def test_rotulo():
     assert rotulo(Periodo(trimestre=4, ano=2026)) == "4º Trimestre de 2026"
+
+
+def test_ano_fora_do_intervalo_nao_quebra(fontes_parsed):
+    from app.model import ParagraphBlock, Run
+    dvp = fontes_parsed["DVP"].model_copy(deep=True)
+    dvp.notas.append(ParagraphBlock(id="x", runs=[Run(text="Lei nº 4.320, de 17/03/1964 e 30/09/2206")]))
+    p, av = detect_periodo({"DVP": dvp, "BP": fontes_parsed["BP"]})
+    assert p == Periodo(trimestre=3, ano=2026) and av == []

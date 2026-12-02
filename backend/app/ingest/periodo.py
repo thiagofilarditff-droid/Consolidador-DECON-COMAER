@@ -30,7 +30,7 @@ def _voto(f: Fonte) -> tuple[Periodo, str] | None:
     datas = []
     for t in _textos(f):
         for d, m, a in _DATA.findall(t):
-            if 1 <= int(m) <= 12:
+            if 1 <= int(m) <= 12 and 2000 <= int(a) <= 2100:
                 datas.append((int(a), int(m), int(d)))
     if datas:
         a, m, d = max(datas)
@@ -38,6 +38,8 @@ def _voto(f: Fonte) -> tuple[Periodo, str] | None:
     mm = _NOME.search(f.arquivo)
     if mm:
         a, m = int(mm.group(1)), int(mm.group(2))
+        if not 2000 <= a <= 2100:
+            return None
         return Periodo(trimestre=(m - 1) // 3 + 1, ano=a), f"{m:02d}/{a}"
     return None
 

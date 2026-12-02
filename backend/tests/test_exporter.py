@@ -155,3 +155,18 @@ def test_converte_para_pdf(saida, tmp_path):
     r = subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(f)],
                        capture_output=True, timeout=240)
     assert r.returncode == 0 and (tmp_path / "saida.pdf").exists()
+
+
+def test_caracteres_de_controle_nao_derrubam_a_exportacao(project_completo):
+    p = project_completo.model_copy(deep=True)
+    sujo = "a\u000bb\u0000c￾d"
+    par = next(b for b in p.fontes["BF"].notas if b.kind == "paragraph")
+    par.runs[0].text = sujo
+    cab = next(b for b in p.fontes["BF"].notas if b.kind == "heading")
+    cab.text = sujo
+    tab = next(b for b in p.fontes["BF"].notas if b.kind == "table")
+    tab.caption = sujo
+    tab.rows[1].cells[0].text = sujo
+    doc = docx.Document(io.BytesIO(export_docx(p)))
+    corpo = etree.tostring(doc.element, encoding="unicode")
+    assert "abcd" not in corpo and "a" in corpo and "\u0000" not in corpo

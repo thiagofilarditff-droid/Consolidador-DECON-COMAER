@@ -87,6 +87,7 @@ class Project(BaseModel):
     salvo_em: datetime | None = None
     periodo: Periodo | None = None
     periodo_detectado: Periodo | None = None
+    periodo_manual: bool = False
     paleta: Paleta = "azul"
     fontes: dict[TipoFonte, Fonte] = {}
     dmpl_tabela: TableBlock

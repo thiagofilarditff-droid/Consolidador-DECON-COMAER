@@ -22,7 +22,7 @@ export interface Periodo { trimestre: number; ano: number }
 export interface Fonte { tipo: TipoFonte; arquivo: string; demo_tables: TableBlock[]; notas: Block[] }
 export interface Project {
   id: string; criado_em: string; salvo_em: string | null;
-  periodo: Periodo | null; periodo_detectado: Periodo | null;
+  periodo: Periodo | null; periodo_detectado: Periodo | null; periodo_manual: boolean;
   paleta: PaletaId;
   fontes: Partial<Record<TipoFonte, Fonte>>;
   dmpl_tabela: TableBlock; dmpl_notas: Block[]; avisos: Aviso[];

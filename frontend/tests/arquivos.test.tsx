@@ -35,6 +35,7 @@ describe("aba Arquivos", () => {
     await userEvent.selectOptions(await screen.findByLabelText(/trimestre/i), "4");
     await userEvent.click(screen.getByRole("button", { name: /salvar alterações/i }));
     await waitFor(async () => expect((await get(CHAVE)).periodo.trimestre).toBe(4));
+    expect((await get(CHAVE)).periodo_manual).toBe(true);
     unmount();
     render(<App />);
     expect(await screen.findByLabelText(/trimestre/i)).toHaveValue("4");

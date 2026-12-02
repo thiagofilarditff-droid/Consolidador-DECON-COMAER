@@ -13,6 +13,14 @@ from app.model import Run
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 
+_INVALIDOS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]")
+
+
+def limpar(texto: str) -> str:
+    """Remove caracteres que o XML 1.0 não admite (a quebra vertical \\v vira quebra de linha)."""
+    return _INVALIDOS.sub("", texto.replace("\x0b", "\n"))
+
+
 def el(tag: str, **attrs) -> etree._Element:
     e = OxmlElement(tag)
     for k, v in attrs.items():
@@ -51,7 +59,7 @@ def text_run(text: str, rpr_proto=None, *, bold: bool = False, italic: bool = Fa
     if len(rpr):
         r.append(rpr)
     t = sub(r, "w:t")
-    t.text = text
+    t.text = limpar(text)
     t.set(XML_SPACE, "preserve")
     return r
 
@@ -59,7 +67,7 @@ def text_run(text: str, rpr_proto=None, *, bold: bool = False, italic: bool = Fa
 def make_runs(runs: list[Run], rpr_proto=None) -> list[etree._Element]:
     out: list[etree._Element] = []
     for run in runs:
-        partes = run.text.split("\n")
+        partes = limpar(run.text).split("\n")
         for i, parte in enumerate(partes):
             if i > 0:
                 br = el("w:r")

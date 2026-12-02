@@ -31,3 +31,23 @@ def test_split_too_few_tables(fontes):
     items = [i for i in read_docx(fontes["BP"]) if not isinstance(i, RawTable)]
     with pytest.raises(IngestError, match="esperado 5"):
         split_source("BP", items)
+
+
+@pytest.mark.parametrize("tipo,remover", [("BP", 4), ("BO", 3), ("DFC", 1), ("DVP", 1)])
+def test_final_quadro_faltando_com_notas_tem_tabelas(fontes, tipo, remover):
+    """Revisão final: sem um quadro de demonstração, a 1ª tabela das notas não pode virar quadro."""
+    n = TABELAS_DEMO[tipo]
+    items, vistas = [], 0
+    for it in read_docx(fontes[tipo]):
+        if isinstance(it, RawTable):
+            vistas += 1
+            if vistas == remover and n > 1 or (n == 1 and vistas == 1):
+                continue
+        items.append(it)
+    with pytest.raises(IngestError, match="esperado"):
+        split_source(tipo, items)
+
+
+def test_modelo_enviado_como_bp_e_rejeitado(modelo):
+    with pytest.raises(IngestError, match="esperado"):
+        split_source("BP", read_docx(modelo))

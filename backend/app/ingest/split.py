@@ -1,3 +1,4 @@
+from app.ingest.notes_parser import _CAPTION, _NOTA, _NUM, _TRAVESSAO
 from app.ingest.reader import RawParagraph, RawTable
 from app.model import TABELAS_DEMO, TableBlock, TipoFonte
 
@@ -10,6 +11,8 @@ def split_source(tipo: TipoFonte, items: list) -> tuple[list[TableBlock], list]:
     n = TABELAS_DEMO[tipo]
     seen, idx_end = 0, None
     for i, it in enumerate(items):
+        if isinstance(it, RawParagraph) and _parece_inicio_de_notas(it.text.strip()):
+            break  # as notas começaram antes do último quadro: faltam quadros de demonstração
         if isinstance(it, RawTable):
             seen += 1
             if seen == n:
@@ -27,3 +30,9 @@ def split_source(tipo: TipoFonte, items: list) -> tuple[list[TableBlock], list]:
     ):
         rest.pop(0)
     return demo, rest
+
+
+def _parece_inicio_de_notas(t: str) -> bool:
+    if _NOTA.match(t) or _CAPTION.match(t):
+        return True
+    return len(t) <= 120 and bool(_TRAVESSAO.match(t) or _NUM.match(t))

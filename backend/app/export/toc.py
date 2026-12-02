@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from docx.oxml.ns import qn
 
+from app.export.ooxml import limpar
+
 
 @dataclass
 class TocEntry:
@@ -30,7 +32,7 @@ def rewrite_toc_entry(proto, entry: TocEntry):
     h = _hyperlink(p)
     ts = list(h.iter(qn("w:t")))  # [numero, título, página em cache]
     ts[0].text = f"{entry.numero}."
-    ts[1].text = entry.text
+    ts[1].text = limpar(entry.text)
     ts[-1].text = ""
     _set_pageref(h, entry.anchor)
     return p
@@ -47,7 +49,7 @@ def build_lot(items: list[tuple[int, str, str]], proto_first, proto_rest) -> lis
         p = deepcopy(proto_first if k == 0 else proto_rest)
         h = _hyperlink(p)
         ts = list(h.iter(qn("w:t")))
-        ts[0].text = f"Tabela {n} — {caption}" if caption else f"Tabela {n}"
+        ts[0].text = f"Tabela {n} — {limpar(caption)}" if caption else f"Tabela {n}"
         ts[0].set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
         if len(ts) > 2:
             run = ts[1].getparent()

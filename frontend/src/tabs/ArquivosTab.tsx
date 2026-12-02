@@ -60,13 +60,13 @@ export default function ArquivosTab({ projeto, setProjeto, enviarArquivos }: Pro
         <legend>Período</legend>
         <label>Trimestre{" "}
           <select aria-label="Trimestre" value={String(p?.trimestre ?? 3)}
-            onChange={(e) => setProjeto({ ...projeto, periodo: { trimestre: Number(e.target.value), ano: p?.ano ?? new Date().getFullYear() } })}>
+            onChange={(e) => setProjeto({ ...projeto, periodo_manual: true, periodo: { trimestre: Number(e.target.value), ano: p?.ano ?? new Date().getFullYear() } })}>
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}º</option>)}
           </select>
         </label>{" "}
         <label>Ano{" "}
           <input aria-label="Ano" type="number" min={2000} max={2100} value={p?.ano ?? new Date().getFullYear()}
-            onChange={(e) => setProjeto({ ...projeto, periodo: { trimestre: p?.trimestre ?? 3, ano: Number(e.target.value) } })} />
+            onChange={(e) => setProjeto({ ...projeto, periodo_manual: true, periodo: { trimestre: p?.trimestre ?? 3, ano: Number(e.target.value) } })} />
         </label>
         {projeto.periodo_detectado && <small> Detectado: {rotuloPeriodo(projeto.periodo_detectado)}</small>}
       </fieldset>

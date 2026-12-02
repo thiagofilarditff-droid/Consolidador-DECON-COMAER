@@ -103,3 +103,16 @@ def test_ids_de_blocos_sao_unicos(project_completo):
     for f in p.fontes.values():
         ids += [t.id for t in f.demo_tables] + [b.id for b in f.notas]
     assert len(ids) == len(set(ids))
+
+
+def test_periodo_segue_o_detectado_ate_ser_escolhido(fontes):
+    p = new_project()
+    for t in ("DFC", "BP", "DVP", "BO", "BF"):          # DFC (4º tri) primeiro
+        path = fontes[t]
+        fonte, av = ingest_source(path.name, path.read_bytes())
+        p = apply_source(p, fonte, av)
+    assert p.periodo.trimestre == 3 and p.periodo_manual is False
+    p2 = p.model_copy(update={"periodo": p.periodo.model_copy(update={"trimestre": 2}), "periodo_manual": True})
+    path = fontes["BF"]
+    fonte, av = ingest_source(path.name, path.read_bytes())
+    assert apply_source(p2, fonte, av).periodo.trimestre == 2
