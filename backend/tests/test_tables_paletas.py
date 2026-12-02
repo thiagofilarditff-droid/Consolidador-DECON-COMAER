@@ -84,3 +84,19 @@ def test_texto_do_usuario_nao_quebra_xml(tab_nota):
     el = render_table(t, PALETAS["azul"], width_twips=10000, kind="nota")
     etree.fromstring(etree.tostring(el))  # reparse ok
     assert 'a & b <x> "q"' in texto(xp(el, "./w:tr")[2])
+
+
+def test_demonstracoes_usam_10pt_para_os_numeros_nao_quebrarem(tab_demo, tab_nota):
+    demo = render_table(tab_demo, PALETAS["azul"], width_twips=10488, kind="demo")
+    assert set(xp(demo, ".//w:r/w:rPr/w:sz/@w:val")) == {"20"}
+    assert set(xp(demo, ".//w:r/w:rPr/w:szCs/@w:val")) == {"20"}
+    nota = render_table(tab_nota, PALETAS["azul"], width_twips=10486, kind="nota")
+    assert "20" not in xp(nota, ".//w:rPr/w:sz/@w:val")  # tabelas das notas mantêm o tamanho do texto
+
+
+def test_ultima_linha_da_demonstracao_fica_junto_da_fonte(tab_demo):
+    demo = render_table(tab_demo, PALETAS["azul"], width_twips=10488, kind="demo")
+    linhas = xp(demo, "./w:tr")
+    assert all(xp(p, "./w:pPr/w:keepNext") for p in xp(linhas[-1], ".//w:p"))
+    assert not xp(linhas[0], ".//w:p/w:pPr/w:keepNext")
+    assert set(xp(demo, ".//w:tcMar/w:top/@w:w")) == {"20"}

@@ -156,3 +156,44 @@ def replace_text_across_runs(p_el, pattern: re.Pattern, repl: str) -> int:
             ts[k].set(XML_SPACE, "preserve")
         count += 1
         pos = s + len(repl)
+
+
+PPR_ORDER = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr",
+             "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku", "wordWrap",
+             "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid",
+             "spacing", "ind", "contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection",
+             "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"]
+RPR_ORDER = ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline",
+             "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish", "webHidden", "color", "spacing", "w",
+             "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign",
+             "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath"]
+
+
+def set_ordered(parent, child, order: list[str]) -> None:
+    """Insere `child` em `parent` na posição que o esquema OOXML exige, substituindo um irmão de mesma tag."""
+    nome = etree.QName(child).localname
+    for velho in parent.findall(child.tag):
+        parent.remove(velho)
+    rank = order.index(nome)
+    for i, irmao in enumerate(parent):
+        outro = etree.QName(irmao).localname
+        if outro in order and order.index(outro) > rank:
+            parent.insert(i, child)
+            return
+    parent.append(child)
+
+
+def get_or_add_ppr(p):
+    ppr = p.find(qn("w:pPr"))
+    if ppr is None:
+        ppr = el("w:pPr")
+        p.insert(0, ppr)
+    return ppr
+
+
+def get_or_add_rpr(r):
+    rpr = r.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = el("w:rPr")
+        r.insert(0, rpr)
+    return rpr

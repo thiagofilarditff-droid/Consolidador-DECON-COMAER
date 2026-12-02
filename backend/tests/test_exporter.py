@@ -107,7 +107,7 @@ def trecho(doc, de, ate):
     kids = body_children(doc)
     a = heading_index(doc, de)
     b = heading_index(doc, ate, start=a + 1)
-    return "\n".join(paragraph_text(k) for k in kids[a:b] if k.tag.endswith("}p"))
+    return "\n".join(t for k in kids[a:b] if k.tag.endswith("}p") and (t := paragraph_text(k)).strip())
 
 
 def test_partes_fixas_inalteradas(saida):
@@ -170,3 +170,106 @@ def test_caracteres_de_controle_nao_derrubam_a_exportacao(project_completo):
     doc = docx.Document(io.BytesIO(export_docx(p)))
     corpo = etree.tostring(doc.element, encoding="unicode")
     assert "abcd" not in corpo and "a" in corpo and "\u0000" not in corpo
+
+
+# ---------- ajustes pedidos após o 1º teste no Word ----------
+
+def zona_demonstracoes(doc):
+    kids = body_children(doc)
+    i0 = heading_index(doc, "DEMONSTRAÇÕES CONTÁBEIS CONSOLIDADAS")
+    i1 = heading_index(doc, "Base de Preparação")
+    return kids[i0 + 1:i1]
+
+
+def e_quebra_de_pagina(e):
+    return e.tag.endswith("}p") and any(b.get(f"{{{W}}}type") == "page" for b in e.iter(f"{{{W}}}br"))
+
+
+def e_paragrafo_vazio_simples(e):
+    return (e.tag.endswith("}p") and not txt(e).strip() and not xp(e, ".//w:sectPr")
+            and not e_quebra_de_pagina(e) and not xp(e, ".//w:drawing"))
+
+
+def test_sem_paragrafos_vazios_antes_de_quebra_de_pagina_ou_de_secao(saida):
+    zona = zona_demonstracoes(saida[1])
+    for i, e in enumerate(zona[1:], 1):
+        if xp(e, "./w:pPr/w:sectPr") or e_quebra_de_pagina(e):
+            assert not e_paragrafo_vazio_simples(zona[i - 1]), f"vazio antes da quebra no índice {i}"
+
+
+def test_quebras_viram_pagebreakbefore_no_paragrafo_seguinte(saida):
+    doc = saida[1]
+    zona = zona_demonstracoes(doc)
+    assert not [e for e in zona if e_quebra_de_pagina(e)]
+    for titulo in ("Demonstração das Variações Patrimoniais", "Balanço Orçamentário",
+                   "Execução dos Restos a Pagar não Processados", "Demonstração dos Fluxos de Caixa",
+                   "Quadro de Compensações"):
+        alvo = next(e for e in zona if e.tag.endswith("}p") and paragraph_text(e).strip().startswith(titulo))
+        assert xp(alvo, "./w:pPr/w:pageBreakBefore"), titulo
+
+
+def test_fonte_segoe_ui_em_todo_o_documento(saida):
+    doc = saida[1]
+    partes = [doc.element, doc.styles.element] + [
+        p.element for p in doc.part.package.iter_parts() if re.search(r"/word/(header|footer)\d+\.xml$", str(p.partname))]
+    for raiz in partes:
+        for rf in xp(raiz, "//w:rFonts"):
+            if rf.get(f"{{{W}}}ascii") == "Cambria Math":
+                continue
+            assert rf.get(f"{{{W}}}asciiTheme") is None and rf.get(f"{{{W}}}hAnsiTheme") is None
+            for attr in ("ascii", "hAnsi"):
+                v = rf.get(f"{{{W}}}{attr}")
+                assert v in (None, "Segoe UI"), v
+    padrao = xp(doc.styles.element, "//w:docDefaults//w:rFonts")[0]
+    assert padrao.get(f"{{{W}}}ascii") == "Segoe UI" and padrao.get(f"{{{W}}}hAnsi") == "Segoe UI"
+
+
+def test_fonte_siafi_com_9pt(saida):
+    doc = saida[1]
+    alvo = [p for p in xp(doc.element, "//w:p") if txt(p).strip().startswith("Fonte: SIAFI")]
+    assert len(alvo) >= 30
+    for p in alvo:
+        runs = [r for r in xp(p, "./w:r") if txt(r)]
+        assert runs
+        for r in runs:
+            assert xp(r, "./w:rPr/w:sz/@w:val") == ["18"] and xp(r, "./w:rPr/w:szCs/@w:val") == ["18"], txt(p)
+
+
+def test_espaco_de_12pt_antes_do_titulo_das_tabelas(saida):
+    doc = saida[1]
+    i = heading_index(doc, "NOTAS EXPLICATIVAS")
+    tabelas = [k for k in body_children(doc)[i + 1:] if k.tag.endswith("}tbl")]
+    assert len(tabelas) == 34
+    for t in tabelas:
+        assert xp(t, "./w:tr[1]//w:p[1]/w:pPr/w:spacing/@w:before")[0] == "240"
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(shutil.which("soffice") is None or shutil.which("pdftotext") is None, reason="LibreOffice/poppler ausentes")
+def test_nenhuma_pagina_em_branco(saida, tmp_path):
+    f = tmp_path / "s.docx"
+    f.write_bytes(saida[0])
+    subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(f)],
+                   capture_output=True, timeout=240, check=True)
+    n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(tmp_path / "s.pdf")], capture_output=True, text=True).stdout).group(1))
+    vazias = []
+    for p in range(1, n + 1):
+        t = subprocess.run(["pdftotext", "-f", str(p), "-l", str(p), str(tmp_path / "s.pdf"), "-"], capture_output=True, text=True).stdout
+        corpo = [l for l in t.splitlines() if l.strip() and not l.startswith(("Notas Explicativas às", "Subdiretoria de Contabilidade", "Página "))]
+        if not corpo:
+            vazias.append(p)
+    assert vazias == []
+
+
+def test_enchimento_da_capa_tem_altura_independente_da_fonte(saida):
+    doc = saida[1]
+    kids = body_children(doc)
+    capa = []
+    for e in kids:
+        capa.append(e)
+        if xp(e, "./w:pPr/w:sectPr"):
+            break
+    vazios = [e for e in capa if e_paragrafo_vazio_simples(e)]
+    assert len(vazios) > 10
+    for e in vazios:
+        assert xp(e, "./w:pPr/w:spacing/@w:lineRule") == ["exact"], "enchimento da capa deve ter linha fixa"

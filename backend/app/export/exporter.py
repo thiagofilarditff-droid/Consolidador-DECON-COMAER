@@ -10,7 +10,8 @@ from docx.oxml.ns import qn
 from docx.parts.hdrftr import FooterPart, HeaderPart
 
 from app.export.ooxml import (
-    add_bookmark, el, make_paragraph, replace_text_across_runs, sub,
+    PPR_ORDER, RPR_ORDER, add_bookmark, el, get_or_add_ppr, get_or_add_rpr, make_paragraph,
+    replace_text_across_runs, set_ordered, sub,
 )
 from app.export.paletas import PALETAS
 from app.export.tables import render_fonte, render_table
@@ -55,6 +56,117 @@ def _set_trimestre(doc, anchors, rot: str) -> None:
         if isinstance(part, (HeaderPart, FooterPart)):
             for para in part.element.iter(qn("w:p")):
                 replace_text_across_runs(para, _TRIM, rot)
+
+
+def _e_quebra_de_pagina(e) -> bool:
+    return e.tag == qn("w:p") and any(b.get(qn("w:type")) == "page" for b in e.iter(qn("w:br"))) \
+        and not "".join(e.itertext()).strip()
+
+
+def _e_vazio_simples(e) -> bool:
+    return (e.tag == qn("w:p") and not "".join(e.itertext()).strip() and e.find(".//" + qn("w:sectPr")) is None
+            and e.find(".//" + qn("w:drawing")) is None and not _e_quebra_de_pagina(e))
+
+
+def _e_so_secao(e) -> bool:
+    return (e.tag == qn("w:p") and e.find(qn("w:pPr") + "/" + qn("w:sectPr")) is not None
+            and not "".join(e.itertext()).strip() and e.find(".//" + qn("w:drawing")) is None)
+
+
+def _ajustar_quebras(doc) -> None:
+    """Evita páginas em branco: remove o enchimento de parágrafos vazios que o modelo usa antes de cada quebra,
+    troca quebras de página soltas por 'quebra antes' no parágrafo seguinte e encolhe os parágrafos que só
+    carregam a quebra de seção (assim, nenhum deles pode cair sozinho numa página nova)."""
+    from app.modelo import body_children
+
+    kids = body_children(doc)
+    for e in kids:
+        if _e_quebra_de_pagina(e) or _e_so_secao(e):
+            ant = e.getprevious()
+            while ant is not None and _e_vazio_simples(ant):
+                velho, ant = ant, ant.getprevious()
+                velho.getparent().remove(velho)
+    for e in kids:
+        if _e_quebra_de_pagina(e):
+            prox = e.getnext()
+            if prox is None or prox.tag != qn("w:p"):
+                continue
+            set_ordered(get_or_add_ppr(prox), el("w:pageBreakBefore"), PPR_ORDER)
+            for r in [r for r in e.findall(qn("w:r")) if r.find(qn("w:br")) is not None
+                      and r.find(qn("w:br")).get(qn("w:type")) == "page"]:
+                e.remove(r)
+            if not [c for c in e if c.tag != qn("w:pPr")] and e.find(qn("w:pPr") + "/" + qn("w:sectPr")) is None:
+                e.getparent().remove(e)  # sobrou um parágrafo vazio: sai também
+            else:
+                _encolher(e)
+        elif _e_so_secao(e):
+            _encolher(e)
+
+
+def _fixar_altura_do_enchimento_da_capa(anchors) -> None:
+    """A capa é diagramada com parágrafos vazios; com linha fixa (12,8 pt, um pouco menos que a da fonte original) a capa continua
+    numa página só, qualquer que seja a fonte do texto."""
+    for e in anchors.cover:
+        if _e_vazio_simples(e):
+            ppr = get_or_add_ppr(e)
+            sp = ppr.find(qn("w:spacing"))
+            if sp is None:
+                sp = el("w:spacing")
+                set_ordered(ppr, sp, PPR_ORDER)
+            sp.set(qn("w:line"), "256")  # 12,8 pt: folga p/ o texto da capa ficar em 1 página
+            sp.set(qn("w:lineRule"), "exact")
+
+
+def _encolher(p) -> None:
+    """Parágrafo que só carrega estrutura (campo ou quebra de seção): não ocupa linha."""
+    ppr = get_or_add_ppr(p)
+    set_ordered(ppr, el("w:spacing", before=0, after=0, line=20, lineRule="exact"), PPR_ORDER)
+    rpr = el("w:rPr")
+    sub(rpr, "w:sz", val=2)
+    sub(rpr, "w:szCs", val=2)
+    set_ordered(ppr, rpr, PPR_ORDER)
+
+
+_FONTE = "Segoe UI"
+_NAO_TROCAR = {"Cambria Math", "Symbol", "Wingdings", "Wingdings 2", "Wingdings 3", "Webdings"}
+
+
+def _aplicar_fonte(raiz) -> None:
+    for rf in raiz.iter(qn("w:rFonts")):
+        if rf.get(qn("w:ascii")) in _NAO_TROCAR:
+            continue
+        for tema in ("asciiTheme", "hAnsiTheme"):
+            if rf.get(qn("w:" + tema)) is not None:
+                del rf.attrib[qn("w:" + tema)]
+        if rf.get(qn("w:ascii")) is not None or rf.get(qn("w:hAnsi")) is not None or rf.getparent().getparent().tag == qn("w:docDefaults") \
+                or rf.getparent().getparent().getparent() is not None and rf.getparent().getparent().getparent().tag == qn("w:docDefaults"):
+            rf.set(qn("w:ascii"), _FONTE)
+            rf.set(qn("w:hAnsi"), _FONTE)
+
+
+def _fonte_para_segoe_ui(doc) -> None:
+    padrao = doc.styles.element.find(qn("w:docDefaults") + "/" + qn("w:rPrDefault") + "/" + qn("w:rPr"))
+    rf = padrao.find(qn("w:rFonts"))
+    for a in list(rf.attrib):
+        del rf.attrib[a]
+    for a in ("ascii", "hAnsi", "cs"):
+        rf.set(qn("w:" + a), _FONTE)
+    rf.set(qn("w:eastAsia"), _FONTE)
+    _aplicar_fonte(doc.element)
+    _aplicar_fonte(doc.styles.element)
+    for part in doc.part.package.iter_parts():
+        if isinstance(part, (HeaderPart, FooterPart)):
+            _aplicar_fonte(part.element)
+    # faixa de tema (minor/major) também aponta para outra fonte: runs sem rFonts herdam do padrão acima
+
+
+def _fonte_siafi_9pt(doc) -> None:
+    for p in doc.element.iter(qn("w:p")):
+        if "".join(t.text or "" for t in p.iter(qn("w:t"))).strip().startswith("Fonte: SIAFI"):
+            for r in p.findall(qn("w:r")):
+                rpr = get_or_add_rpr(r)
+                set_ordered(rpr, el("w:sz", val=18), RPR_ORDER)
+                set_ordered(rpr, el("w:szCs", val=18), RPR_ORDER)
 
 
 def _update_fields_on_open(doc) -> None:
@@ -152,6 +264,10 @@ def export_docx(project: Project) -> bytes:
     for old in A.lot_entries:
         old.getparent().remove(old)
 
+    _fixar_altura_do_enchimento_da_capa(A)
+    _ajustar_quebras(doc)
+    _fonte_siafi_9pt(doc)
+    _fonte_para_segoe_ui(doc)
     _update_fields_on_open(doc)
     buf = io.BytesIO()
     doc.save(buf)

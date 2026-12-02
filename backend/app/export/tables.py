@@ -23,7 +23,7 @@ def _align(cell: Cell, col: int) -> str:
     return "left" if col == 0 else "right"
 
 
-def _cell_rpr(bold: bool, italic: bool, color: str):
+def _cell_rpr(bold: bool, italic: bool, color: str, size: int | None = None):
     rpr = el("w:rPr")
     sub(rpr, "w:rFonts", eastAsia="Times New Roman", cs="Times New Roman")
     if bold:
@@ -33,11 +33,13 @@ def _cell_rpr(bold: bool, italic: bool, color: str):
         sub(rpr, "w:i")
         sub(rpr, "w:iCs")
     sub(rpr, "w:color", val=color)
-    sub(rpr, "w:szCs", val=24)
+    if size:
+        sub(rpr, "w:sz", val=size)
+    sub(rpr, "w:szCs", val=size or 24)
     return rpr
 
 
-def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta):
+def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta, keep_next: bool = False):
     tc = el("w:tc")
     pr = sub(tc, "w:tcPr")
     sub(pr, "w:tcW", w=width, type="dxa")
@@ -64,7 +66,7 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
         sub(pr, "w:shd", val="clear", color="auto", fill=paleta.total_fill)
     if kind == "demo":
         mar = sub(pr, "w:tcMar")
-        for side, w in (("top", 40), ("left", 60), ("bottom", 40), ("right", 60)):
+        for side, w in (("top", 20), ("left", 60), ("bottom", 20), ("right", 60)):
             sub(mar, "w:" + side, w=w, type="dxa")
     sub(pr, "w:vAlign", val="center")
 
@@ -75,6 +77,8 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
         color, bold = "000000", cell.bold
     p = sub(tc, "w:p")
     ppr = sub(p, "w:pPr")
+    if keep_next:
+        sub(ppr, "w:keepNext")  # a última linha acompanha o "Fonte: SIAFI" que vem logo abaixo
     if kind == "demo":
         sub(ppr, "w:spacing", before=15, after=15, line=220, lineRule="auto")
     if cell.indent and col == 0:
@@ -82,7 +86,7 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
     jc = _align(cell, col)
     if jc != "left":
         sub(ppr, "w:jc", val=jc)
-    for r in make_runs([Run(text=cell.text, bold=bold, italic=cell.italic)], _cell_rpr(False, False, color)):
+    for r in make_runs([Run(text=cell.text, bold=bold, italic=cell.italic)], _cell_rpr(False, False, color, 20 if kind == "demo" else None)):
         p.append(r)
     return tc
 
@@ -123,7 +127,9 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         sub(tcpr, "w:noWrap")
         sub(tcpr, "w:vAlign", val="bottom")
         p = sub(tc, "w:p")
-        sub(sub(p, "w:pPr"), "w:pStyle", val="Legenda")
+        ppr_leg = sub(p, "w:pPr")
+        sub(ppr_leg, "w:pStyle", val="Legenda")
+        sub(ppr_leg, "w:spacing", before=240)  # 12 pt de respiro acima do título da tabela
         p.append(text_run("Tabela "))
         for r in field_runs("SEQ Tabela \\* ARABIC", str(t.numero)):
             p.append(r)
@@ -142,7 +148,7 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
             sub(sub(p2, "w:pPr"), "w:jc", val="right")
             p2.append(text_run(UNIDADE))
 
-    for row in t.rows:
+    for r_i, row in enumerate(t.rows):
         tr = sub(tbl, "w:tr")
         trpr = sub(tr, "w:trPr")
         sub(trpr, "w:cantSplit")
@@ -151,7 +157,8 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         col = 0
         for cell in row.cells:
             span_w = sum(widths[col: col + cell.span]) or widths[-1]
-            tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta))
+            tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta,
+                         keep_next=(kind == "demo" and r_i == len(t.rows) - 1)))
             col += cell.span
     return tbl
 
