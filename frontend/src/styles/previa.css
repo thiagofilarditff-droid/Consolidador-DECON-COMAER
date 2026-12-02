@@ -19,3 +19,11 @@
 .painel .alerta button { border-color: #c98a00; color: #7a5200; }
 .demo .unidade { text-align: right; font-size: .75rem; margin: 0; }
 @media (max-width: 900px) { .previa { grid-template-columns: 1fr; } .painel { position: static; } }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.cartao { background: #fff; border: 2px solid var(--borda); border-radius: 10px; padding: 12px; }
+.cartao.ativo { border-color: var(--acento); box-shadow: 0 0 0 2px var(--acento) inset; }
+.cartao label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.selo { background: var(--acento); color: #fff; font-size: .7rem; padding: 1px 8px; border-radius: 999px; }
+.amostras { display: flex; gap: 6px; margin: 8px 0; }
+.cor { width: 28px; height: 18px; border-radius: 4px; border: 1px solid #0002; }
