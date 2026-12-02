@@ -19,3 +19,20 @@ def fontes():
 @pytest.fixture(scope="session")
 def modelo():
     return FIX / "modelo.docx"
+
+
+def carregar_fonte(tipo, path):
+    """Monta uma Fonte a partir de um arquivo de amostra (ajuda dos testes)."""
+    from app.ingest.notes_parser import parse_notes
+    from app.ingest.reader import read_docx
+    from app.ingest.split import split_source
+    from app.model import Fonte
+
+    demo, rest = split_source(tipo, read_docx(path))
+    notas, _ = parse_notes(tipo, rest)
+    return Fonte(tipo=tipo, arquivo=Path(path).name, demo_tables=demo, notas=notas)
+
+
+@pytest.fixture(scope="session")
+def fontes_parsed(fontes):
+    return {k: carregar_fonte(k, v) for k, v in fontes.items()}
