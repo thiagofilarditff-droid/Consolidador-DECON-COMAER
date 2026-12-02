@@ -1,0 +1,41 @@
+import { useState } from "react";
+import { faltantes, useProject } from "./state";
+import ArquivosTab from "./tabs/ArquivosTab";
+import "./styles/app.css";
+
+type Aba = "arquivos";
+
+export default function App() {
+  const s = useProject();
+  const [aba, setAba] = useState<Aba>("arquivos");
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!s.projeto) return <p role="status">{s.erro ?? "Carregando…"}</p>;
+
+  const falta = faltantes(s.projeto);
+  const motivo = s.dirty ? "Salve as alterações antes de baixar"
+    : falta.length ? `Faltam arquivos: ${falta.join(", ")}`
+    : !s.salvo ? "Salve o projeto antes de baixar" : "";
+
+  return (
+    <div className="app">
+      <header>
+        <h1>Consolidador de Notas Explicativas — COMAER</h1>
+        <div className="barra">
+          <button onClick={() => void s.salvar()} disabled={!s.dirty}>Salvar alterações</button>
+          <button disabled={!!motivo} title={motivo || "Gerar e baixar o documento Word"}
+            onClick={() => s.baixar().then(() => setMsg(null), (e: Error) => setMsg(e.message))}>Baixar Word</button>
+          <button onClick={() => { if (window.confirm("Descartar o projeto salvo neste navegador?")) void s.novoProjeto(); }}>Novo projeto</button>
+          {s.dirty && <span className="sujo">Alterações não salvas</span>}
+        </div>
+        {!s.persistente && <p className="banner">As alterações não serão mantidas ao fechar a página (armazenamento do navegador indisponível).</p>}
+        {(msg || s.erro) && <p role="alert" className="banner erro">{msg ?? s.erro}</p>}
+      </header>
+      <nav role="tablist">
+        <button role="tab" aria-selected={aba === "arquivos"} onClick={() => setAba("arquivos")}>Arquivos</button>
+      </nav>
+      <main>
+        {aba === "arquivos" && <ArquivosTab projeto={s.projeto} setProjeto={s.setProjeto} enviarArquivos={s.enviarArquivos} />}
+      </main>
+    </div>
+  );
+}
