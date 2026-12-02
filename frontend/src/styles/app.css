@@ -21,3 +21,4 @@ nav[role="tablist"] { display: flex; gap: 6px; margin: 12px 0; }
 .avisos { background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
 .avisos .alerta { color: #8a5a00; }
 @media (max-width: 640px) { .app { padding: 12px; } }
+button[aria-selected="true"]:hover:not(:disabled) { background: var(--azul); color: #fff; }

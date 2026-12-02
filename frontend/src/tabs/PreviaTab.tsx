@@ -72,7 +72,7 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
               <TableView table={tb} kind="demo" onChange={editarTabela} />
             </div>
           )))}
-          <div className="demo" id={`bloco-${projeto.dmpl_tabela.id}`}>
+          <div className="demo dmpl" id={`bloco-${projeto.dmpl_tabela.id}`}>
             <h3>Demonstração das Mutações do Patrimônio Líquido</h3>
             <p className="unidade">R$ milhares</p>
             <TableView table={projeto.dmpl_tabela} kind="demo" onChange={editarTabela} />
