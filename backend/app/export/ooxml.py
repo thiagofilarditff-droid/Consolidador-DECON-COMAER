@@ -47,8 +47,7 @@ def _apply_flags(rpr, bold: bool, italic: bool) -> None:
 def text_run(text: str, rpr_proto=None, *, bold: bool = False, italic: bool = False) -> etree._Element:
     r = el("w:r")
     rpr = deepcopy(rpr_proto) if rpr_proto is not None else el("w:rPr")
-    if bold or italic:
-        _apply_flags(rpr, bold, italic)
+    _apply_flags(rpr, bold, italic)
     if len(rpr):
         r.append(rpr)
     t = sub(r, "w:t")
