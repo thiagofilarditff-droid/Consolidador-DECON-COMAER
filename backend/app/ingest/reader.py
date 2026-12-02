@@ -115,6 +115,8 @@ def infer_row_role(tr, idx: int, cells: list[Cell]) -> str:
     tcs = tr.findall(qn("w:tc"))
     if idx < 3 and any(_fill(tc) for tc in tcs):
         return "header"
+    if cells and all(c.vmerge == "continue" for c in cells[:-1] or cells):
+        return "header"  # continuação de cabeçalho mesclado verticalmente
     texts = [c.text.strip() for c in cells]
     if idx == 0 and not any(_NUM.match(t) for t in texts if t):
         return "header"

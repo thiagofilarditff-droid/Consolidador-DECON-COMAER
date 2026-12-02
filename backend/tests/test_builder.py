@@ -90,3 +90,8 @@ def test_nome_desconhecido():
 def test_docx_invalido():
     with pytest.raises(IngestError, match="não é um documento Word válido"):
         ingest_source("BP_x.docx", b"isto nao e um docx")
+
+
+def test_dmpl_cabecalho_com_mescla_vertical(project_completo):
+    t = project_completo.dmpl_tabela
+    assert [r.role for r in t.rows[:3]] == ["header", "header", "header"]
