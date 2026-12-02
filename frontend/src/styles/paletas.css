@@ -1,0 +1,12 @@
+/* Cores iguais às de backend/app/export/paletas.py */
+.paleta-azul { --demo-head: #285f98; --nota-head: #deeaf6; --acento: #2f5496; }
+.paleta-verde { --demo-head: #1e6b52; --nota-head: #dff0e8; --acento: #1e6b52; }
+.paleta-grafite { --demo-head: #3a3f47; --nota-head: #e6e8eb; --acento: #3a3f47; }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: .82rem; margin: 6px 0 12px; }
+.tbl td { padding: 2px 6px; vertical-align: middle; }
+.tbl-demo .row-header td { background: var(--demo-head); color: #fff; }
+.tbl-nota .row-header td { background: var(--nota-head); color: #000; border-bottom: 1px solid var(--acento); }
+.tbl caption { display: flex; justify-content: space-between; text-align: left; font-weight: 600; color: var(--acento); padding: 4px 0; }
+.tbl .unidade { font-weight: 400; color: #333; }
+.tbl .fonte { font-size: .75rem; color: #444; padding-top: 4px; }

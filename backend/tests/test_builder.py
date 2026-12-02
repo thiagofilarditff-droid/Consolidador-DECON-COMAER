@@ -95,3 +95,11 @@ def test_docx_invalido():
 def test_dmpl_cabecalho_com_mescla_vertical(project_completo):
     t = project_completo.dmpl_tabela
     assert [r.role for r in t.rows[:3]] == ["header", "header", "header"]
+
+
+def test_ids_de_blocos_sao_unicos(project_completo):
+    p = project_completo
+    ids = [p.dmpl_tabela.id] + [b.id for b in p.dmpl_notas]
+    for f in p.fontes.values():
+        ids += [t.id for t in f.demo_tables] + [b.id for b in f.notas]
+    assert len(ids) == len(set(ids))

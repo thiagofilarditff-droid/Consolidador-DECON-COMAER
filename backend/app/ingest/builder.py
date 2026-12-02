@@ -52,6 +52,7 @@ def ingest_source(filename: str, data: bytes) -> tuple[Fonte, list[Aviso]]:
     except Exception as exc:  # qualquer falha de leitura = docx inválido
         raise IngestError(f"Arquivo '{filename}' não é um documento Word válido") from exc
     demo, rest = split_source(tipo, items)
+    demo = [t.model_copy(update={"id": f"{tipo}-demo-{i}"}) for i, t in enumerate(demo, 1)]
     notas, avisos = parse_notes(tipo, rest)
     return Fonte(tipo=tipo, arquivo=filename, demo_tables=demo, notas=notas), avisos
 

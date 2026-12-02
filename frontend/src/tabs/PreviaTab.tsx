@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useState } from "react";
+import { obterEstatico } from "../api";
+import { atualizarBloco } from "../blocks";
+import { rotuloPeriodo } from "../periodo";
+import BlockView from "../preview/BlockView";
+import TableView from "../preview/TableView";
+import { ORDEM_FONTES, type Block, type Estatico, type Project, type TableBlock, type TipoFonte } from "../types";
+
+const TITULOS_DEMO: Record<TipoFonte, (string | null)[]> = {
+  BP: ["Balanço Patrimonial", null, "Quadro de Ativos e Passivos Financeiros e Permanente", "Quadro de Compensações",
+    "Demonstrativo do Superávit / Déficit Financeiro Apurado no Balanço Patrimonial"],
+  DVP: ["Demonstração das Variações Patrimoniais"],
+  BO: ["Balanço Orçamentário", null, "Execução dos Restos a Pagar não Processados",
+    "Execução dos Restos a Pagar Processados e não Processados Liquidados"],
+  BF: ["Balanço Financeiro"],
+  DFC: ["Demonstração dos Fluxos de Caixa"],
+};
+
+const ir = (id: string) => document.getElementById(`bloco-${id}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+
+interface Props { projeto: Project; setProjeto: (p: Project) => void }
+
+export default function PreviaTab({ projeto, setProjeto }: Props) {
+  const [est, setEst] = useState<Estatico | null>(null);
+  useEffect(() => { void obterEstatico().then(setEst); }, []);
+
+  const notas: Block[] = useMemo(
+    () => [...ORDEM_FONTES.flatMap((t) => projeto.fontes[t]?.notas ?? []), ...projeto.dmpl_notas], [projeto]);
+  const tabelas = notas.filter((b): b is TableBlock => b.kind === "table");
+  const rotulo = projeto.periodo ? rotuloPeriodo(projeto.periodo) : "";
+
+  const editar = (b: Block) => setProjeto(atualizarBloco(projeto, b.id, () => b));
+  const editarTabela = (t: TableBlock) => setProjeto(atualizarBloco(projeto, t.id, () => t));
+  const estaticos = (blocos: Block[]) => blocos.map((b) => <BlockView key={b.id} bloco={b} readOnly />);
+
+  const pendencias = notas.flatMap((b) => (b.kind === "paragraph" && b.pendencias.length ? [{ id: b.id, texto: b.pendencias[0] }] : []));
+  const avisosBloco = projeto.avisos.filter((a) => a.block_id);
+
+  if (!est) return <p role="status">Carregando prévia…</p>;
+  return (
+    <div className="previa">
+      <div className={`folha paleta-${projeto.paleta}`} data-testid="folha">
+        <section data-testid="capa" className="capa">
+          {est.capa.map((b) => b.kind === "paragraph"
+            ? <p key={b.id}>{b.runs.map((r) => r.text).join("").replace(/[1-4]º Trimestre de \d{4}/, rotulo)}</p>
+            : null)}
+        </section>
+
+        <section className="sumario">
+          <h2>SUMÁRIO</h2>
+          <ul>
+            {["LISTA DE TABELAS", "LISTA DE SIGLAS", "APRESENTAÇÃO", "DEMONSTRAÇÕES CONTÁBEIS CONSOLIDADAS",
+              "Base de Preparação das Demonstrações e das Práticas Contábeis", "NOTAS EXPLICATIVAS"].map((t) => <li key={t}>{t}</li>)}
+            {notas.filter((b) => b.kind === "heading").map((b) => b.kind === "heading" && (
+              <li key={b.id} className={`n${b.level}`}><a href={`#bloco-${b.id}`}>{b.numero}. {b.text}</a></li>))}
+          </ul>
+          <h2>LISTA DE TABELAS</h2>
+          <ul>
+            {tabelas.map((t) => <li key={t.id}><a href={`#bloco-${t.id}`}>Tabela {t.numero} — {t.caption}</a></li>)}
+          </ul>
+        </section>
+
+        <section><h2>LISTA DE SIGLAS</h2>{estaticos(est.siglas)}</section>
+        <section><h2>APRESENTAÇÃO</h2>{estaticos(est.apresentacao)}</section>
+
+        <section className="demonstracoes">
+          <h2>DEMONSTRAÇÕES CONTÁBEIS CONSOLIDADAS</h2>
+          {ORDEM_FONTES.map((t) => projeto.fontes[t]?.demo_tables.map((tb, i) => (
+            <div key={tb.id} id={`bloco-${tb.id}`} className="demo">
+              {TITULOS_DEMO[t][i] && <h3>{TITULOS_DEMO[t][i]}</h3>}
+              <p className="unidade">R$ milhares</p>
+              <TableView table={tb} kind="demo" onChange={editarTabela} />
+            </div>
+          )))}
+          <div className="demo" id={`bloco-${projeto.dmpl_tabela.id}`}>
+            <h3>Demonstração das Mutações do Patrimônio Líquido</h3>
+            <p className="unidade">R$ milhares</p>
+            <TableView table={projeto.dmpl_tabela} kind="demo" onChange={editarTabela} />
+          </div>
+        </section>
+
+        <section><h2>Base de Preparação das Demonstrações e das Práticas Contábeis</h2>{estaticos(est.base_preparacao)}</section>
+
+        <section className="notas">
+          <h2>NOTAS EXPLICATIVAS</h2>
+          {notas.map((b) => <BlockView key={b.id} bloco={b} onChange={editar} />)}
+        </section>
+      </div>
+
+      <aside aria-label="Pendências e avisos" className="painel">
+        <h3>Pendências e avisos</h3>
+        <ul>
+          {pendencias.map((p) => (
+            <li key={p.id}><button onClick={() => ir(p.id)}>Pendente: {p.texto}</button></li>
+          ))}
+          {avisosBloco.map((a, i) => (
+            <li key={`a${i}`} className={a.nivel}><button onClick={() => a.block_id && ir(a.block_id)}>{a.origem}: {a.mensagem}</button></li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}

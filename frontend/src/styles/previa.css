@@ -1,0 +1,21 @@
+.previa { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.folha { background: #fff; width: 100%; max-width: 210mm; margin: 0 auto; padding: 18mm 14mm; box-shadow: 0 1px 8px rgba(0,0,0,.15); }
+.folha h2 { font-size: 1rem; text-align: center; margin: 24px 0 8px; }
+.folha h3 { font-size: .95rem; margin: 14px 0 4px; }
+.folha .nota-h1, .folha .nota-h2 { text-align: left; }
+.folha .capa p { text-align: center; margin: 4px 0; }
+.sumario ul { list-style: none; padding-left: 0; font-size: .85rem; }
+.sumario .n2 { padding-left: 18px; }
+.paragrafo { margin: 6px 0; text-align: justify; line-height: 1.45; }
+.paragrafo .editavel, .editavel { white-space: pre-wrap; outline: none; }
+.editavel:hover { background: #f1f6fd; }
+.editavel:focus { background: #fffbe6; box-shadow: 0 0 0 1px #e0c14a; }
+.editavel.vazio { display: inline-block; min-width: 3ch; min-height: 1em; background: #fff4e0; }
+.paragrafo .editavel.vazio::before { content: "Texto a cargo do contador"; color: #a0a0a0; }
+.pendente { background: #fff3b0; border-left: 3px solid #e0a800; padding-left: 6px; }
+.painel { position: sticky; top: 8px; background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 12px; max-height: 90vh; overflow: auto; }
+.painel ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.painel button { width: 100%; text-align: left; font-size: .78rem; padding: 4px 6px; }
+.painel .alerta button { border-color: #c98a00; color: #7a5200; }
+.demo .unidade { text-align: right; font-size: .75rem; margin: 0; }
+@media (max-width: 900px) { .previa { grid-template-columns: 1fr; } .painel { position: static; } }

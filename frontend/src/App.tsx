@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { faltantes, useProject } from "./state";
 import ArquivosTab from "./tabs/ArquivosTab";
+import PreviaTab from "./tabs/PreviaTab";
 import "./styles/app.css";
+import "./styles/paletas.css";
+import "./styles/previa.css";
 
-type Aba = "arquivos";
+type Aba = "arquivos" | "previa";
 
 export default function App() {
   const s = useProject();
@@ -32,8 +35,10 @@ export default function App() {
       </header>
       <nav role="tablist">
         <button role="tab" aria-selected={aba === "arquivos"} onClick={() => setAba("arquivos")}>Arquivos</button>
+        <button role="tab" aria-selected={aba === "previa"} onClick={() => setAba("previa")}>Prévia e edição</button>
       </nav>
       <main>
+        {aba === "previa" && <PreviaTab projeto={s.projeto} setProjeto={s.setProjeto} />}
         {aba === "arquivos" && <ArquivosTab projeto={s.projeto} setProjeto={s.setProjeto} enviarArquivos={s.enviarArquivos} />}
       </main>
     </div>
