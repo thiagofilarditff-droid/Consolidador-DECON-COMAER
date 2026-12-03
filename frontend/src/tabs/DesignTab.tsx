@@ -16,7 +16,7 @@ export default function DesignTab({ projeto, setProjeto }: Props) {
   const nota = amostra(projeto.fontes.BP?.notas.find((b): b is TableBlock => b.kind === "table"), 4);
 
   return (
-    <section className="aba-design">
+    <section className="aba-design pagina">
       <p>Escolha a paleta de cores aplicada a todas as demonstrações e tabelas do documento.</p>
       <div role="radiogroup" aria-label="Paleta de cores" className="cartoes">
         {paletas.map((p) => (
@@ -25,7 +25,7 @@ export default function DesignTab({ projeto, setProjeto }: Props) {
               <input type="radio" name="paleta" value={p.id} checked={projeto.paleta === p.id}
                 onChange={() => setProjeto({ ...projeto, paleta: p.id })} />
               <strong>{p.nome}</strong>
-              {p.id === "azul" && <span className="selo">Padrão</span>}
+              {p.id === "azul" && <span className="selo-padrao">Padrão</span>}
             </label>
             <div className="amostras">
               {Object.entries(p.cores).filter(([, v]) => v).slice(0, 3).map(([k, v]) => (

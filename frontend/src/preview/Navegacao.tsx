@@ -16,9 +16,12 @@ export default function Navegacao({ itens }: { itens: ItemNav[] }) {
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
+    const dentro = new Set<string>();
     const obs = new IntersectionObserver((entradas) => {
-      const topo = entradas.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (topo) setAtivo(topo.target.id.replace(/^bloco-/, "").replace(/^sec-/, "sec-"));
+      for (const e of entradas) (e.isIntersecting ? dentro.add(e.target.id) : dentro.delete(e.target.id));
+      // entre os títulos na faixa de leitura, vale o mais adiante na lista (os mais internos vêm depois)
+      const atual = [...itens].reverse().find((i) => dentro.has(i.id));
+      if (atual) setAtivo(atual.id);
     }, { rootMargin: "0px 0px -75% 0px" });
     itens.forEach((i) => { const el = document.getElementById(i.id); if (el) obs.observe(el); });
     return () => obs.disconnect();

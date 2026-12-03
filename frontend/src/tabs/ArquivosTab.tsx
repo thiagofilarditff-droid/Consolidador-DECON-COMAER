@@ -31,7 +31,7 @@ export default function ArquivosTab({ projeto, setProjeto, enviarArquivos }: Pro
   }, {});
 
   return (
-    <section className="aba-arquivos">
+    <section className="aba-arquivos pagina">
       <label className="dropzone">
         <span>Arraste os arquivos Word (.docx) aqui ou clique para selecionar</span>
         <input data-testid="input-arquivos" type="file" multiple accept=".docx"
@@ -70,6 +70,12 @@ export default function ArquivosTab({ projeto, setProjeto, enviarArquivos }: Pro
         </label>
         {projeto.periodo_detectado && <small> Detectado: {rotuloPeriodo(projeto.periodo_detectado)}</small>}
       </fieldset>
+
+      <section className="antes">
+        <h3>Antes de baixar</h3>
+        <p className="dica">Salve as alterações da prévia. Ao abrir o Word, clique em “Sim” para atualizar os campos. Se o Sumário ou a Lista
+          de Tabelas vierem sem número de página, clique neles, aperte F9 e escolha “Atualizar o índice inteiro”.</p>
+      </section>
 
       {Object.keys(porOrigem).length > 0 && (
         <details open className="avisos">

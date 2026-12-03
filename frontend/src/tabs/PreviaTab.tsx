@@ -51,13 +51,20 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
       ? [{ id: `bloco-${b.id}`, rotulo: `${b.numero ?? ""}. ${b.text}`, nivel: b.level } as ItemNav] : [])),
   ];
 
-  const pendencias = notas.flatMap((b) => (b.kind === "paragraph" && b.pendencias.length ? [{ id: b.id, texto: b.pendencias[0] }] : []));
+  let notaAtual = "";
+  const pendencias = notas.flatMap((b) => {
+    if (b.kind === "heading") notaAtual = b.numero ?? "";
+    if (b.kind !== "paragraph" || !b.pendencias.length) return [];
+    const texto = b.pendencias[0].replace(/^\[|\]$/g, "").replace(/^Pendente:\s*/i, "");
+    return [{ id: b.id, nota: notaAtual, texto: texto.length > 110 ? `${texto.slice(0, 107)}…` : texto }];
+  });
   const avisosBloco = projeto.avisos.filter((a) => a.block_id);
 
   if (!est) return <p role="status">Carregando prévia…</p>;
   return (
     <div className="previa">
       <Navegacao itens={itensNav} />
+      <div className="mesa">
       <div className={`folha paleta-${projeto.paleta}`} data-testid="folha">
         <section id="sec-capa" data-testid="capa" className="capa">
           {est.capa.map((b) => b.kind === "paragraph"
@@ -105,17 +112,25 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
           {notas.map((b) => <BlockView key={b.id} bloco={b} onChange={editar} />)}
         </section>
       </div>
+      </div>
 
       <aside aria-label="Pendências e avisos" className="painel">
-        <h3>Pendências e avisos</h3>
+        <h4>Pendências e avisos</h4>
         <ul>
           {pendencias.map((p) => (
-            <li key={p.id}><button onClick={() => ir(p.id)}>Pendente: {p.texto}</button></li>
+            <li key={p.id} className="pend">
+              <i aria-hidden="true" />
+              <button onClick={() => ir(p.id)}><b>{p.nota ? `Nota ${p.nota}` : "Texto"}</b><span>{p.texto}</span></button>
+            </li>
           ))}
           {avisosBloco.map((a, i) => (
-            <li key={`a${i}`} className={a.nivel}><button onClick={() => a.block_id && ir(a.block_id)}>{a.origem}: {a.mensagem}</button></li>
+            <li key={`a${i}`} className={`pend aviso ${a.nivel}`}>
+              <i aria-hidden="true" />
+              <button onClick={() => a.block_id && ir(a.block_id)}><b>{a.origem}</b><span>{a.mensagem}</span></button>
+            </li>
           ))}
         </ul>
+        <p className="rodape">{pendencias.length} pendências abertas e {avisosBloco.length} avisos.</p>
       </aside>
     </div>
   );
