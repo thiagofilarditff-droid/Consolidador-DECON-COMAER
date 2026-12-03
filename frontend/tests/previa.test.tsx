@@ -69,4 +69,35 @@ describe("aba Prévia e edição", () => {
     expect(link).toHaveAttribute("href", `#bloco-${alvo}`);
     expect(document.getElementById(`bloco-${alvo}`)).not.toBeNull();
   });
+
+  describe("painel de navegação por título", () => {
+    it("lista as seções e os títulos das notas, com os mesmos números do documento", async () => {
+      await abrirPrevia();
+      const nav = screen.getByRole("navigation", { name: /navegação por título/i });
+      const dmpl = within(nav).getByRole("link", { name: /21\.\s*Demonstração das Mutações do Patrimônio Líquido/ });
+      expect(dmpl).toHaveAttribute("href", "#bloco-dmpl-h1");
+      expect(within(nav).getByRole("link", { name: /17\.1\.\s*Receitas Correntes/ })).toBeInTheDocument();
+      for (const nome of [/^Sumário$/, /^Lista de siglas$/, /^Apresentação$/, /^Demonstrações contábeis$/, /^Notas explicativas$/]) {
+        expect(within(nav).getByRole("link", { name: nome })).toBeInTheDocument();
+      }
+    });
+
+    it("todo link do painel aponta para um elemento que existe na prévia", async () => {
+      await abrirPrevia();
+      const nav = screen.getByRole("navigation", { name: /navegação por título/i });
+      const links = within(nav).getAllByRole("link");
+      expect(links.length).toBeGreaterThan(40);
+      for (const a of links) {
+        expect(document.getElementById(a.getAttribute("href")!.slice(1))).not.toBeNull();
+      }
+    });
+
+    it("o campo de busca filtra os títulos", async () => {
+      await abrirPrevia();
+      const nav = screen.getByRole("navigation", { name: /navegação por título/i });
+      await userEvent.type(within(nav).getByRole("searchbox", { name: /buscar título/i }), "receitas");
+      expect(within(nav).getByRole("link", { name: /17\.1\.\s*Receitas Correntes/ })).toBeInTheDocument();
+      expect(within(nav).queryByRole("link", { name: /Estoques/ })).toBeNull();
+    });
+  });
 });

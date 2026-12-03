@@ -3,6 +3,7 @@ import { obterEstatico } from "../api";
 import { atualizarBloco } from "../blocks";
 import { rotuloPeriodo } from "../periodo";
 import BlockView from "../preview/BlockView";
+import Navegacao, { type ItemNav } from "../preview/Navegacao";
 import TableView from "../preview/TableView";
 import { ORDEM_FONTES, type Block, type Estatico, type Project, type TableBlock, type TipoFonte } from "../types";
 
@@ -33,20 +34,38 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
   const editarTabela = (t: TableBlock) => setProjeto(atualizarBloco(projeto, t.id, () => t));
   const estaticos = (blocos: Block[]) => blocos.map((b) => <BlockView key={b.id} bloco={b} readOnly />);
 
+  const itensNav: ItemNav[] = [
+    { id: "sec-capa", rotulo: "Capa", nivel: 0 },
+    { id: "sec-sumario", rotulo: "Sumário", nivel: 0 },
+    { id: "sec-siglas", rotulo: "Lista de siglas", nivel: 0 },
+    { id: "sec-apresentacao", rotulo: "Apresentação", nivel: 0 },
+    { id: "sec-demonstracoes", rotulo: "Demonstrações contábeis", nivel: 0 },
+    ...ORDEM_FONTES.flatMap((t) => (projeto.fontes[t]?.demo_tables ?? []).flatMap((tb, i) => {
+      const titulo = TITULOS_DEMO[t][i];
+      return titulo ? [{ id: `bloco-${tb.id}`, rotulo: titulo, nivel: 1 as const }] : [];
+    })),
+    { id: `bloco-${projeto.dmpl_tabela.id}`, rotulo: "Demonstração das Mutações do Patrimônio Líquido", nivel: 1 },
+    { id: "sec-base", rotulo: "Base de preparação", nivel: 0 },
+    { id: "sec-notas", rotulo: "Notas explicativas", nivel: 0 },
+    ...notas.flatMap((b) => (b.kind === "heading"
+      ? [{ id: `bloco-${b.id}`, rotulo: `${b.numero ?? ""}. ${b.text}`, nivel: b.level } as ItemNav] : [])),
+  ];
+
   const pendencias = notas.flatMap((b) => (b.kind === "paragraph" && b.pendencias.length ? [{ id: b.id, texto: b.pendencias[0] }] : []));
   const avisosBloco = projeto.avisos.filter((a) => a.block_id);
 
   if (!est) return <p role="status">Carregando prévia…</p>;
   return (
     <div className="previa">
+      <Navegacao itens={itensNav} />
       <div className={`folha paleta-${projeto.paleta}`} data-testid="folha">
-        <section data-testid="capa" className="capa">
+        <section id="sec-capa" data-testid="capa" className="capa">
           {est.capa.map((b) => b.kind === "paragraph"
             ? <p key={b.id}>{b.runs.map((r) => r.text).join("").replace(/[1-4]º Trimestre de \d{4}/, rotulo)}</p>
             : null)}
         </section>
 
-        <section className="sumario">
+        <section id="sec-sumario" className="sumario">
           <h2>SUMÁRIO</h2>
           <ul>
             {["LISTA DE TABELAS", "LISTA DE SIGLAS", "APRESENTAÇÃO", "DEMONSTRAÇÕES CONTÁBEIS CONSOLIDADAS",
@@ -60,10 +79,10 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
           </ul>
         </section>
 
-        <section><h2>LISTA DE SIGLAS</h2>{estaticos(est.siglas)}</section>
-        <section><h2>APRESENTAÇÃO</h2>{estaticos(est.apresentacao)}</section>
+        <section id="sec-siglas"><h2>LISTA DE SIGLAS</h2>{estaticos(est.siglas)}</section>
+        <section id="sec-apresentacao"><h2>APRESENTAÇÃO</h2>{estaticos(est.apresentacao)}</section>
 
-        <section className="demonstracoes">
+        <section id="sec-demonstracoes" className="demonstracoes">
           <h2>DEMONSTRAÇÕES CONTÁBEIS CONSOLIDADAS</h2>
           {ORDEM_FONTES.map((t) => projeto.fontes[t]?.demo_tables.map((tb, i) => (
             <div key={tb.id} id={`bloco-${tb.id}`} className="demo">
@@ -79,9 +98,9 @@ export default function PreviaTab({ projeto, setProjeto }: Props) {
           </div>
         </section>
 
-        <section><h2>Base de Preparação das Demonstrações e das Práticas Contábeis</h2>{estaticos(est.base_preparacao)}</section>
+        <section id="sec-base"><h2>Base de Preparação das Demonstrações e das Práticas Contábeis</h2>{estaticos(est.base_preparacao)}</section>
 
-        <section className="notas">
+        <section id="sec-notas" className="notas">
           <h2>NOTAS EXPLICATIVAS</h2>
           {notas.map((b) => <BlockView key={b.id} bloco={b} onChange={editar} />)}
         </section>
