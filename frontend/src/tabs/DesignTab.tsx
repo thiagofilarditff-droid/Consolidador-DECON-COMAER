@@ -28,12 +28,15 @@ export default function DesignTab({ projeto, setProjeto }: Props) {
               {p.id === "azul" && <span className="selo-padrao">Padrão</span>}
             </label>
             <div className="amostras">
-              {Object.entries(p.cores).filter(([, v]) => v).slice(0, 3).map(([k, v]) => (
-                <span key={k} className="cor" title={k} style={{ background: `#${v}` }} />
+              {["demo_header_fill", "escuro", "tinta"].map((k) => (
+                <span key={k} className="cor" title={k} style={{ background: `#${p.cores[k]}` }} />
               ))}
             </div>
-            {demo && <TableView table={demo} kind="demo" />}
-            {nota && <TableView table={nota} kind="nota" />}
+            <div className="miniatura">
+              {demo && <TableView table={demo} kind="demo" />}
+              <h3 className="nota-h1">6. Intangível</h3>
+              {nota && <TableView table={nota} kind="nota" />}
+            </div>
           </div>
         ))}
       </div>

@@ -48,7 +48,8 @@ html { scroll-behavior: smooth; }
 .painel .rodape { margin: 14px 0 0; color: var(--mudo); font-size: .78rem; }
 
 /* aba Design */
-.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.aba-design.pagina { max-width: 1340px; }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
 .cartao { background: #fff; border: 2px solid var(--linha); border-radius: 12px; padding: 12px; overflow-x: auto; }
 .cartao.ativo { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
 .cartao label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
@@ -70,5 +71,8 @@ html { scroll-behavior: smooth; }
   .folha { padding: 22px 18px; }
   .previa .painel { max-height: none; }
 }
-.cartao .tbl { min-width: 0 !important; font-size: .68rem; }
-.cartao .rolagem { overflow: hidden; }
+/* amostra: página em tamanho de leitura, reduzida para caber no cartão (nada fica cortado) */
+.miniatura { width: 560px; zoom: .68; font-family: "Segoe UI", "Open Sans", system-ui, sans-serif; font-size: 14px; color: #111; pointer-events: none; }
+.miniatura .tbl { font-size: 13px; }
+.miniatura .nota-h1 { font-family: inherit; font-weight: 700; margin: 14px 0 6px; font-size: 1.05rem; color: var(--escuro); border-left: 5px solid var(--escuro); padding-left: 10px; }
+.cartao .rolagem { overflow: visible; }

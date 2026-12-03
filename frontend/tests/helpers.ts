@@ -8,9 +8,9 @@ export const VAZIO = vazio as any;
 export const ESTATICO = estatico as any;
 
 export const PALETAS = [
-  { id: "azul", nome: "Azul e Branco (padrão)", cores: { demo_header_fill: "285F98", note_header_fill: "DEEAF6" } },
-  { id: "verde", nome: "Verde e Branco", cores: { demo_header_fill: "1E6B52", note_header_fill: "DFF0E8" } },
-  { id: "grafite", nome: "Grafite e Branco", cores: { demo_header_fill: "3A3F47", note_header_fill: "E6E8EB" } },
+  { id: "azul", nome: "Azul e Branco (padrão)", cores: { demo_header_fill: "285F98", escuro: "1F3A73", tinta: "F1F5FB" } },
+  { id: "verde", nome: "Verde e Branco", cores: { demo_header_fill: "1E6B52", escuro: "174F3D", tinta: "EEF6F2" } },
+  { id: "grafite", nome: "Grafite e Branco", cores: { demo_header_fill: "3A3F47", escuro: "2A313C", tinta: "F1F3F5" } },
 ];
 
 const json = (body: unknown, status = 200) =>
