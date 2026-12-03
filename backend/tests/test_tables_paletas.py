@@ -17,6 +17,10 @@ def xp(el, path):
     return etree.XPath(path, namespaces=NS)(el)
 
 
+def txt(el):
+    return "".join(xp(el, ".//w:t/text()"))
+
+
 def xml(el):
     return etree.tostring(el, encoding="unicode")
 
@@ -57,11 +61,13 @@ def tab_demo(project_completo):
 def test_tabela_nota_legenda_e_cabecalho(tab_nota):
     el = render_table(tab_nota, PALETAS["azul"], width_twips=10486, kind="nota")
     rows = xp(el, "./w:tr")
-    assert texto(rows[0]) .startswith("Tabela 1 — Caixa e Equivalentes de Caixa – Composição")
+    legenda = " ".join(texto(rows[0]).replace("\u00a0", " ").split())
+    assert legenda.startswith("Tabela 1 — Caixa e Equivalentes de Caixa – Composição")
     assert "SEQ Tabela" in "".join(xp(rows[0], ".//w:instrText/text()"))
     assert xp(rows[0], ".//w:bookmarkStart/@w:name") == ["_TocTab001"]
     assert texto(rows[0]).endswith("R$ milhares")
-    assert set(xp(rows[1], ".//w:shd/@w:fill")) == {"DEEAF6"}
+    assert set(xp(rows[1], ".//w:shd/@w:fill")) == {PALETAS["azul"].escuro}
+    assert set(xp(rows[1], ".//w:rPr/w:color/@w:val")) == {"FFFFFF"}
 
 
 @pytest.mark.parametrize("pid", ["azul", "verde", "grafite"])
@@ -121,15 +127,16 @@ def _bordas(tc):
 
 
 @pytest.mark.parametrize("kind", ["demo", "nota"])
-def test_ultima_linha_com_borda_em_cima_e_embaixo(tab_demo, tab_nota, kind):
+def test_ultima_linha_com_linha_em_cima_e_regra_dupla_preta_embaixo(tab_demo, tab_nota, kind):
     t = tab_demo if kind == "demo" else tab_nota
     el = render_table(t, PALETAS["verde"], width_twips=10486, kind=kind)
     linhas = xp(el, "./w:tr")
     for tc in xp(linhas[-1], "./w:tc"):
-        assert _bordas(tc) == {"top": "single", "bottom": "single"}
-        assert set(xp(tc, "./w:tcPr/w:tcBorders/*[self::w:top or self::w:bottom]/@w:color")) == {PALETAS["verde"].border_color}
-    for tr in linhas[2:-1]:  # linhas do meio não ganham linha
-        assert all(b["bottom"] != "single" for b in map(_bordas, xp(tr, "./w:tc")))
+        assert _bordas(tc) == {"top": "single", "bottom": "double"}
+        assert xp(tc, "./w:tcPr/w:tcBorders/w:top/@w:color") == [PALETAS["verde"].escuro]
+        assert xp(tc, "./w:tcPr/w:tcBorders/w:bottom/@w:color") == ["000000"]
+    for tr in linhas[2:-1]:  # linhas do meio não ganham a regra dupla
+        assert all(b["bottom"] != "double" for b in map(_bordas, xp(tr, "./w:tc")))
 
 
 def test_borda_vai_na_ultima_linha_de_dados_e_nao_na_linha_fonte_da_dmpl(project_completo):
@@ -137,8 +144,8 @@ def test_borda_vai_na_ultima_linha_de_dados_e_nao_na_linha_fonte_da_dmpl(project
     assert t.rows[-1].cells[0].text.startswith("Fonte")
     el = render_table(t, PALETAS["azul"], width_twips=10488, kind="demo")
     linhas = xp(el, "./w:tr")
-    assert all(_bordas(tc)["bottom"] == "single" for tc in xp(linhas[-2], "./w:tc"))
-    assert all(_bordas(tc)["bottom"] != "single" for tc in xp(linhas[-1], "./w:tc"))
+    assert all(_bordas(tc)["bottom"] == "double" for tc in xp(linhas[-2], "./w:tc"))
+    assert all(_bordas(tc)["bottom"] != "double" for tc in xp(linhas[-1], "./w:tc"))
 
 
 def test_unidade_r_milhares_nao_quebra_em_coluna_estreita(tab_nota):
@@ -154,3 +161,35 @@ def test_unidade_r_milhares_nao_quebra_em_coluna_estreita(tab_nota):
     span_titulo = int((xp(legenda[0], "./w:tcPr/w:gridSpan/@w:val") or ["1"])[0])
     span_unidade = int((xp(legenda[1], "./w:tcPr/w:gridSpan/@w:val") or ["1"])[0])
     assert span_titulo + span_unidade == 5
+
+
+# ---------- estilo 1 (faixa institucional) nas tabelas das notas ----------
+
+def test_titulo_da_tabela_em_etiqueta_escura(tab_nota):
+    el = render_table(tab_nota, PALETAS["azul"], width_twips=10486, kind="nota")
+    legenda = xp(el, "./w:tr[1]/w:tc[1]//w:p")[0]
+    etiquetadas = [r for r in xp(legenda, "./w:r") if xp(r, "./w:rPr/w:shd/@w:fill") == [PALETAS["azul"].escuro]]
+    assert "".join(txt(r) for r in etiquetadas).replace("\u00a0", " ").strip() == "Tabela 1"
+    assert all(xp(r, "./w:rPr/w:color/@w:val") == ["FFFFFF"] and xp(r, "./w:rPr/w:b") for r in etiquetadas)
+    resto = "".join(txt(r) for r in xp(legenda, "./w:r") if r not in etiquetadas)
+    assert resto.startswith(" — Caixa e Equivalentes de Caixa")
+
+
+def test_colunas_ah_e_av_com_tinta_e_linhas_com_fio_fino(tab_nota):
+    el = render_table(tab_nota, PALETAS["verde"], width_twips=10486, kind="nota")
+    linhas = xp(el, "./w:tr")
+    cab = [txt(c) for c in xp(linhas[1], "./w:tc")]
+    ah, av = cab.index("AH (%)"), cab.index("AV (%)")
+    for tr in linhas[2:-1]:
+        tcs = xp(tr, "./w:tc")
+        for i, tc in enumerate(tcs):
+            fill = xp(tc, "./w:tcPr/w:shd/@w:fill")
+            assert fill == ([PALETAS["verde"].tinta] if i in (ah, av) else []), (i, fill)
+            assert xp(tc, "./w:tcPr/w:tcBorders/w:bottom/@w:val") == ["single"]
+    for tc in xp(linhas[-1], "./w:tc"):  # o total fica sem tinta
+        assert not xp(tc, "./w:tcPr/w:shd")
+
+
+def test_titulo_da_tabela_alinhado_a_esquerda_para_nao_esticar_a_justificacao(tab_nota):
+    el = render_table(tab_nota, PALETAS["azul"], width_twips=10486, kind="nota")
+    assert xp(el, "./w:tr[1]/w:tc[1]//w:p/w:pPr/w:jc/@w:val") == ["left"]

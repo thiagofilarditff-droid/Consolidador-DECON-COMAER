@@ -7,12 +7,15 @@ from typing import Literal
 from docx.oxml.ns import qn
 from lxml import etree
 
-from app.export.ooxml import RPR_ORDER, add_bookmark, el, field_runs, hyperlink_anchor, make_runs, set_ordered, sub, text_run
+from app.export.ooxml import (
+    RPR_ORDER, add_bookmark, el, field_runs, get_or_add_rpr, hyperlink_anchor, make_runs, set_ordered, sub, text_run,
+)
 from app.export.paletas import Paleta
 from app.model import UNIDADE, Cell, Run, TableBlock
 
 
 LARGURA_UNIDADE = 1700  # twips para "R$ milhares" em 11 pt sem quebrar
+FIO_FINO = "D9DFEA"  # linha fina entre as linhas das tabelas das notas
 TAM_TABELA = 22  # 11 pt (rubricas, valores e "R$ milhares"); o título da tabela continua em 12 pt
 _NUMERICO = re.compile(r"^\(?-?[\d.,]+\)?%?$")
 _TWIPS_POR_CARACTERE = 126  # dígito em negrito, 11 pt, Segoe UI (com folga)
@@ -65,6 +68,30 @@ def _align(cell: Cell, col: int) -> str:
     return "left" if col == 0 else "right"
 
 
+def _colunas_tinta(t: TableBlock) -> set[int]:
+    """Colunas AH (%) e AV (%): recebem um fundo leve nas tabelas das notas."""
+    for row in t.rows:
+        if row.role != "header":
+            continue
+        cols, col = set(), 0
+        for c in row.cells:
+            if re.match(r"^A[HV]\b", c.text.strip()):
+                cols.add(col)
+            col += c.span
+        if cols:
+            return cols
+    return set()
+
+
+def _etiqueta(run, paleta: Paleta) -> None:
+    """Texto branco em negrito sobre a faixa escura (etiqueta do título da tabela)."""
+    rpr = get_or_add_rpr(run)
+    set_ordered(rpr, el("w:b"), RPR_ORDER)
+    set_ordered(rpr, el("w:bCs"), RPR_ORDER)
+    set_ordered(rpr, el("w:color", val="FFFFFF"), RPR_ORDER)
+    set_ordered(rpr, el("w:shd", val="clear", color="auto", fill=paleta.escuro), RPR_ORDER)
+
+
 def _cell_rpr(bold: bool, italic: bool, color: str, size: int | None = None):
     rpr = el("w:rPr")
     sub(rpr, "w:rFonts", eastAsia="Times New Roman", cs="Times New Roman")
@@ -81,7 +108,7 @@ def _cell_rpr(bold: bool, italic: bool, color: str, size: int | None = None):
 
 
 def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta, keep_next: bool = False,
-        anchors: dict[str, str] | None = None, ultima: bool = False):
+        anchors: dict[str, str] | None = None, ultima: bool = False, tint: bool = False):
     tc = el("w:tc")
     pr = sub(tc, "w:tcPr")
     sub(pr, "w:tcW", w=width, type="dxa")
@@ -93,17 +120,21 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
             v.set("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val", "restart")
     borders = sub(pr, "w:tcBorders")
     for side in ("top", "left", "bottom", "right"):
-        if ultima and side in ("top", "bottom"):  # última linha da tabela: linha em cima e embaixo
-            sub(borders, "w:" + side, val="single", sz=4, space=0, color=paleta.border_color)
-        elif side == "bottom" and role == "header" and kind == "nota":
-            sub(borders, "w:bottom", val="single", sz=4, space=0, color=paleta.border_color)
+        if ultima and side == "top":  # última linha: linha simples em cima e regra dupla preta embaixo
+            sub(borders, "w:top", val="single", sz=4, space=0, color=paleta.escuro)
+        elif ultima and side == "bottom":
+            sub(borders, "w:bottom", val="double", sz=6, space=0, color="000000")
+        elif side == "bottom" and kind == "nota" and role != "header":
+            sub(borders, "w:bottom", val="single", sz=4, space=0, color=FIO_FINO)
         elif kind == "demo":
             sub(borders, "w:" + side, val="none", sz=0, space=0, color="FFFFFF")
         else:
             sub(borders, "w:" + side, val="nil")
     if role == "header":
-        fill = paleta.demo_header_fill if kind == "demo" else paleta.note_header_fill
+        fill = paleta.demo_header_fill if kind == "demo" else paleta.escuro
         sub(pr, "w:shd", val="clear", color="auto", fill=fill)
+    elif tint and not ultima:
+        sub(pr, "w:shd", val="clear", color="auto", fill=paleta.tinta)
     elif role == "total" and paleta.total_fill:
         sub(pr, "w:shd", val="clear", color="auto", fill=paleta.total_fill)
     if kind == "demo":
@@ -113,7 +144,7 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
     sub(pr, "w:vAlign", val="center")
 
     if role == "header":
-        color = paleta.demo_header_text if kind == "demo" else paleta.note_header_text
+        color = paleta.demo_header_text
         bold = True
     else:
         color, bold = "000000", cell.bold
@@ -185,8 +216,10 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         ppr_leg = sub(p, "w:pPr")
         sub(ppr_leg, "w:pStyle", val="Legenda")
         sub(ppr_leg, "w:spacing", before=240)  # 12 pt de respiro acima do título da tabela
-        p.append(text_run("Tabela "))
-        for r in field_runs("SEQ Tabela \\* ARABIC", str(t.numero)):
+        sub(ppr_leg, "w:jc", val="left")  # a justificação padrão esticaria o título quando ele quebra de linha
+        etiqueta = [text_run("\u00a0Tabela\u00a0"), *field_runs("SEQ Tabela \\* ARABIC", str(t.numero)), text_run("\u00a0")]
+        for r in etiqueta:  # "Tabela N" em etiqueta escura; o título da tabela segue em texto comum (12 pt)
+            _etiqueta(r, paleta)
             p.append(r)
         p.append(text_run(f" — {t.caption}" if t.caption else ""))
         add_bookmark(p, f"_TocTab{t.numero:03d}", bookmark_id if bookmark_id is not None else 10000 + t.numero)
@@ -209,6 +242,7 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
             p2.append(text_run(UNIDADE, rpr_un))
 
     # a linha "Fonte: …" que algumas tabelas trazem dentro da própria tabela (DMPL) não é a última linha de dados
+    tinta = _colunas_tinta(t) if kind == "nota" else set()
     i_ultima = len(t.rows) - 1
     while i_ultima > 0 and t.rows[i_ultima].cells[0].text.strip().startswith("Fonte"):
         i_ultima -= 1
@@ -223,6 +257,7 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
             span_w = sum(widths[col: col + cell.span]) or widths[-1]
             tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta, anchors=anchors,
                          ultima=(r_i == i_ultima and row.role != "header"),
+                         tint=(col in tinta and row.role != "header"),
                          keep_next=(kind == "demo" and r_i == len(t.rows) - 1)))
             col += cell.span
     return tbl

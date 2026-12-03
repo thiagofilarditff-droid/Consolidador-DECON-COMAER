@@ -298,8 +298,16 @@ def export_docx(project: Project) -> bytes:
     for e in A.notes_zone:
         e.getparent().remove(e)
     h1_ppr, h2_ppr = deepcopy(A.h1_ppr), deepcopy(A.h2_ppr)
-    for ppr in (h1_ppr, h2_ppr):
+    for ppr, barra in ((h1_ppr, 36), (h2_ppr, 18)):
         set_ordered(ppr, el("w:spacing", before=240), PPR_ORDER)  # 12 pt de espaço acima do título da nota
+        borda = el("w:pBdr")  # barra lateral na cor da paleta (mais fina nas subnotas)
+        sub(borda, "w:left", val="single", sz=barra, space=4, color=paleta.escuro)
+        set_ordered(ppr, borda, PPR_ORDER)
+        marca = el("w:rPr")  # cor do número automático do título
+        sub(marca, "w:color", val=paleta.escuro)
+        set_ordered(ppr, marca, PPR_ORDER)
+    rpr_titulo = el("w:rPr")
+    sub(rpr_titulo, "w:color", val=paleta.escuro)
     cursor = A.notes_heading
     toc_entries: list[TocEntry] = []
     lot_items: list[tuple[int, str, str]] = []
@@ -315,7 +323,7 @@ def export_docx(project: Project) -> bytes:
         if b.kind == "heading":
             seq += 1
             anchor = ancoras[b.id]
-            para = make_paragraph([Run(text=b.text)], h1_ppr if b.level == 1 else h2_ppr)
+            para = make_paragraph([Run(text=b.text)], h1_ppr if b.level == 1 else h2_ppr, rpr_titulo)
             add_bookmark(para, anchor, 20000 + seq)
             add_bookmark(para, ancoras_ne[b.id], 30000 + seq)
             put(para)

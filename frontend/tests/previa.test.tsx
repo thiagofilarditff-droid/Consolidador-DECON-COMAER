@@ -100,4 +100,21 @@ describe("aba Prévia e edição", () => {
       expect(within(nav).queryByRole("link", { name: /Estoques/ })).toBeNull();
     });
   });
+
+  it("tabelas das notas no estilo faixa: etiqueta, colunas AH/AV com tinta e última linha com regra", async () => {
+    await abrirPrevia();
+    const folha = screen.getByTestId("folha");
+    const tabela = folha.querySelector("#sec-notas table.tbl-nota") as HTMLElement;
+    expect(within(tabela).getByText(/^Tabela 1$/)).toHaveClass("etiqueta");
+    expect(tabela.querySelectorAll("tr.ultima")).toHaveLength(1);
+    expect(tabela.querySelectorAll("td.tinta").length).toBeGreaterThan(0);
+    expect(tabela.querySelector("tr.row-header td.tinta")).toBeNull();
+    expect(tabela.querySelector("tr.ultima td.tinta")).toBeNull();
+  });
+
+  it("os títulos das notas recebem a barra lateral da paleta", async () => {
+    await abrirPrevia();
+    const h = screen.getByRole("heading", { name: /21\.\s*Demonstração das Mutações/ });
+    expect(h).toHaveClass("nota-h1");
+  });
 });

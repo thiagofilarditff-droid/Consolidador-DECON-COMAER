@@ -24,21 +24,30 @@ export default function TableView({ table, kind, onChange }: Props) {
   }
   const alinhar = (cell: Cell, c: number) => (cell.align !== "left" ? cell.align : c === 0 ? "left" : "right");
 
+  // colunas AH (%) e AV (%) recebem tinta nas tabelas das notas; a última linha de dados leva a regra dupla
+  const tinta = new Set<number>();
+  const cab = table.rows.find((r) => r.role === "header");
+  if (kind === "nota" && table.numero != null && cab) {
+    let col = 0;
+    cab.cells.forEach((c) => { if (/^A[HV]\b/.test(c.text.trim())) tinta.add(col); col += c.span; });
+  }
+  let ultima = table.rows.length - 1;
+  while (ultima > 0 && table.rows[ultima].cells[0]?.text.trim().startsWith("Fonte")) ultima--;
   const minLargura = Math.max(table.widths.length, 2) * (kind === "demo" ? 92 : 78);  // evita colunas espremidas/sobrepostas
   return (
     <div className="rolagem">
-    <table className={`tbl tbl-${kind}`} style={{ minWidth: minLargura }}>
+    <table className={`tbl tbl-${kind === "nota" && table.numero == null ? "plana" : kind}`} style={{ minWidth: minLargura }}>
       {kind === "nota" && table.numero != null && (
         <caption>
-          <span>Tabela {table.numero} — {table.caption}</span>
+          <span><span className="etiqueta">Tabela {table.numero}</span> — {table.caption}</span>
           <span className="unidade">R$ milhares</span>
         </caption>
       )}
       <tbody>
         {table.rows.map((row, r) => (
-          <tr key={r} className={`row-${row.role}`}>
+          <tr key={r} className={`row-${row.role}${r === ultima && row.role !== "header" ? " ultima" : ""}`}>
             {row.cells.map((cell, c) => cell.vmerge === "continue" ? null : (
-              <td key={c} colSpan={cell.span} rowSpan={cell.vmerge === "restart" ? rowSpanDe(table, r, c) : 1}
+              <td key={c} colSpan={cell.span} className={tinta.has(c) && row.role !== "header" && r !== ultima ? "tinta" : undefined} rowSpan={cell.vmerge === "restart" ? rowSpanDe(table, r, c) : 1}
                 style={{ textAlign: alinhar(cell, c), paddingLeft: c === 0 && cell.indent ? cell.indent / 20 + 4 : undefined,
                   fontWeight: cell.bold || row.role === "header" ? 700 : 400, fontStyle: cell.italic ? "italic" : undefined }}>
                 {cell.link && cell.text

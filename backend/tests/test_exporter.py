@@ -398,3 +398,19 @@ def test_links_da_coluna_ne_nao_usam_marcadores_que_o_word_apaga(saida):
     # cada título de nota tem o marcador do Sumário e o do link (mesmo parágrafo)
     titulo = next(p for p in xp(doc.element, "//w:p") if xp(p, "./w:bookmarkStart[@w:name='_RefNota001']"))
     assert xp(titulo, "./w:bookmarkStart[@w:name='_TocNota001']")
+
+
+def test_titulos_das_notas_com_barra_lateral_na_cor_da_paleta(project_completo):
+    for pid, nivel_sz in (("azul", "36"), ("verde", "36")):
+        p = project_completo.model_copy(update={"paleta": pid})
+        doc = docx.Document(io.BytesIO(export_docx(p)))
+        i = heading_index(doc, "NOTAS EXPLICATIVAS")
+        h1 = [k for k in body_children(doc)[i + 1:] if k.tag.endswith("}p") and style_name(k, doc) == "Heading 1"]
+        h2 = [k for k in body_children(doc)[i + 1:] if k.tag.endswith("}p") and style_name(k, doc) == "Heading 2"]
+        from app.export.paletas import PALETAS
+        for t in h1:
+            assert xp(t, "./w:pPr/w:pBdr/w:left/@w:color") == [PALETAS[pid].escuro]
+            assert xp(t, "./w:pPr/w:pBdr/w:left/@w:sz") == [nivel_sz]
+            assert all(xp(r, "./w:rPr/w:color/@w:val") == [PALETAS[pid].escuro] for r in xp(t, "./w:r") if txt(r))
+        for t in h2:
+            assert xp(t, "./w:pPr/w:pBdr/w:left/@w:sz") == ["18"]  # barra mais fina nas subnotas

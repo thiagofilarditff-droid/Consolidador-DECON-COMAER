@@ -1,14 +1,23 @@
 /* Cores iguais às de backend/app/export/paletas.py */
-.paleta-azul { --demo-head: #285f98; --nota-head: #deeaf6; --acento: #2f5496; }
-.paleta-verde { --demo-head: #1e6b52; --nota-head: #dff0e8; --acento: #1e6b52; }
-.paleta-grafite { --demo-head: #3a3f47; --nota-head: #e6e8eb; --acento: #3a3f47; }
+.paleta-azul { --demo-head: #285f98; --nota-head: #deeaf6; --acento: #2f5496; --escuro: #1f3a73; --tinta: #f1f5fb; }
+.paleta-verde { --demo-head: #1e6b52; --nota-head: #dff0e8; --acento: #1e6b52; --escuro: #174f3d; --tinta: #eef6f2; }
+.paleta-grafite { --demo-head: #3a3f47; --nota-head: #e6e8eb; --acento: #3a3f47; --escuro: #2a313c; --tinta: #f1f3f5; }
 
 .tbl { width: 100%; border-collapse: collapse; font-size: .82rem; margin: 6px 0 12px; }
 .tbl td { padding: 2px 6px; vertical-align: middle; }
 .tbl-demo .row-header td { background: var(--demo-head); color: #fff; }
-.tbl-nota .row-header td { background: var(--nota-head); color: #000; border-bottom: 1px solid var(--acento); }
-.tbl caption { text-align: left; font-weight: 600; color: var(--acento); padding: 4px 0; }
+.tbl-nota .row-header td { background: var(--escuro); color: #fff; }
+.tbl-nota td { border-bottom: 1px solid #d9dfea; }
+.tbl-nota .row-header td { border-bottom: 0; }
+.tbl-nota td.tinta { background: var(--tinta); }
+.tbl tr.ultima td { border-top: 1px solid var(--escuro); border-bottom: 3px double #000; }
+.tbl caption .etiqueta { background: var(--escuro); color: #fff; padding: 1px 9px; font-weight: 600; }
+.tbl caption { text-align: left; color: #111; font-weight: 400; padding: 4px 0; }
+
 .tbl caption .unidade { float: right; font-weight: 400; color: #333; }
 .tbl .fonte { font-size: .75rem; color: #444; padding-top: 4px; }
 
 .tbl .ne-link { color: #0b5cad; text-decoration: underline; }
+
+/* tabelas sem número (modelo fixo: siglas, vida útil): mantêm o visual simples */
+.tbl-plana .row-header td { background: var(--nota-head); color: #000; border-bottom: 1px solid var(--acento); }
