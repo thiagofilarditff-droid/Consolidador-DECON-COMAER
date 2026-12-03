@@ -217,6 +217,13 @@ def _limpar_paginas_em_cache(doc) -> None:
                     t.text = ""
 
 
+def _remover_borda_da_pagina(doc) -> None:
+    """O modelo traz uma moldura em volta de cada página; ela sai do documento final."""
+    for sect in doc.element.iter(qn("w:sectPr")):
+        for borda in sect.findall(qn("w:pgBorders")):
+            sect.remove(borda)
+
+
 def _update_fields_on_open(doc) -> None:
     settings = doc.settings.element
     if settings.find(qn("w:updateFields")) is not None:
@@ -358,6 +365,7 @@ def export_docx(project: Project) -> bytes:
     _ajustar_quebras(doc)
     _formatar_fonte_siafi(doc)
     _fonte_para_segoe_ui(doc)
+    _remover_borda_da_pagina(doc)
     _limpar_paginas_em_cache(doc)
     _marcar_campos_para_atualizar(doc)
     _update_fields_on_open(doc)

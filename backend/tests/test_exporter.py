@@ -414,3 +414,9 @@ def test_titulos_das_notas_com_barra_lateral_na_cor_da_paleta(project_completo):
             assert all(xp(r, "./w:rPr/w:color/@w:val") == [PALETAS[pid].escuro] for r in xp(t, "./w:r") if txt(r))
         for t in h2:
             assert xp(t, "./w:pPr/w:pBdr/w:left/@w:sz") == ["18"]  # barra mais fina nas subnotas
+
+
+def test_sem_borda_de_pagina(saida):
+    raiz = saida[1].element
+    assert xp(raiz, "//w:pgBorders") == []
+    assert len(xp(raiz, "//w:sectPr")) >= 9  # as seções (e a orientação das páginas) continuam
