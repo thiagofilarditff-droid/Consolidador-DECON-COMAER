@@ -163,3 +163,27 @@ def test_numero_da_origem_e_ignorado_e_nota_ausente_deixa_ne_vazio(fontes):
     c = _cel(p, "BF", 0, "Receitas Orçamentárias")
     assert c.text == "" and c.link is None
     assert _cel(p, "BP", 0, "Caixa e Equivalentes de Caixa").text == "1"
+
+
+def test_projeto_salvo_por_versao_anterior_ganha_os_links_ao_renumerar(project_completo):
+    """O projeto fica salvo no navegador: um projeto antigo (sem ne_ref/link/origem) deve ser migrado sozinho."""
+    from app.numbering import renumber
+    antigo = project_completo.model_copy(deep=True)
+    antigo.versao = 1
+    cels = [c for f in antigo.fontes.values() for t in f.demo_tables for r in t.rows for c in r.cells]
+    cels += [c for r in antigo.dmpl_tabela.rows for c in r.cells]
+    for c in cels:
+        c.ne_ref = None
+        c.link = None
+    for blocos in [f.notas for f in antigo.fontes.values()] + [antigo.dmpl_notas]:
+        for b in blocos:
+            if b.kind == "heading":
+                b.origem_numero = None
+    # como no arquivo salvo antes da mudança: o texto da coluna NE era o número da origem
+    novo = renumber(antigo)
+    assert novo.versao == 2
+    c = _cel(novo, "BP", 0, "Demais Créditos e Valores a Curto Prazo")
+    assert c.text == "2" and c.link and _titulo(novo, c.link).text == "Créditos a Curto Prazo"
+    assert _cel(novo, "BO", 1, "TOTAL").text == "18"
+    assert _cel(novo, "BF", 0, "Despesas Orçamentárias").text == "18"
+    assert _cel(novo, "DMPL", 0, "Resultado do Exercício").text == "16"

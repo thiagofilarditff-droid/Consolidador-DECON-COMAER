@@ -61,4 +61,10 @@ describe("aba Arquivos", () => {
     expect(await screen.findByText(/BP_grande\.docx/)).toBeInTheDocument();
     expect(await screen.findByText(/Arquivo acima de 4 MB/)).toBeInTheDocument();
   });
+
+  it("explica como preencher os números de página do Sumário no Word", async () => {
+    mockFetch();
+    render(<App />);
+    expect(await screen.findByText(/aperte F9/i)).toBeInTheDocument();
+  });
 });

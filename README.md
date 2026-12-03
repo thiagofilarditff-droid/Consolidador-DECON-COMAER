@@ -30,7 +30,12 @@ Plano de implementação: `docs/superpowers/plans/2026-12-02-consolidador-notas-
 - Capa e página 2 mudam só o trimestre (e o cabeçalho de todas as páginas). Lista de siglas, Apresentação e
   "Base de Preparação…" não mudam.
 - Sumário e Lista de Tabelas são gerados com hiperlinks. **O Word pergunta se deve atualizar os campos ao
-  abrir o arquivo — responda "Sim"** para preencher os números de página.
+  abrir o arquivo — responda "Sim"** para preencher os números de página. Se vierem em branco, clique no
+  Sumário, aperte F9 e escolha "Atualizar o índice inteiro" (o app não consegue calcular a paginação do Word).
+- Na coluna NE das demonstrações, cada número é um link para o título da nota; o número vem da numeração das
+  notas do documento (os números dos arquivos de origem são ignorados).
+- Quebras de linha manuais dentro de um parágrafo viram parágrafos separados, para a justificação do Word não
+  esticar as palavras da linha anterior.
 - As notas e as tabelas são **renumeradas** pelo app (1 a N); o texto de origem não é alterado. Referências
   como "Nota n° 8" ou "Tabela 22" dentro do texto geram um aviso para conferência manual.
 - Todas as tabelas são apresentadas em R$ milhares.

@@ -22,3 +22,5 @@ nav[role="tablist"] { display: flex; gap: 6px; margin: 12px 0; }
 .avisos .alerta { color: #8a5a00; }
 @media (max-width: 640px) { .app { padding: 12px; } }
 button[aria-selected="true"]:hover:not(:disabled) { background: var(--azul); color: #fff; }
+
+.dica { margin: 8px 0 0; font-size: .8rem; color: #4a5a6e; }

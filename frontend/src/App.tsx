@@ -31,6 +31,8 @@ export default function App() {
           <button onClick={() => { if (window.confirm("Descartar o projeto salvo neste navegador?")) void s.novoProjeto(); }}>Novo projeto</button>
           {s.dirty && <span className="sujo">Alterações não salvas</span>}
         </div>
+        <p className="dica">Ao abrir o Word, clique em “Sim” para atualizar os campos. Se o Sumário ou a Lista de Tabelas vierem sem
+          número de página, clique neles, aperte F9 e escolha “Atualizar o índice inteiro”.</p>
         {!s.persistente && <p className="banner">As alterações não serão mantidas ao fechar a página (armazenamento do navegador indisponível).</p>}
         {(msg || s.erro) && <p role="alert" className="banner erro">{msg ?? s.erro}</p>}
       </header>

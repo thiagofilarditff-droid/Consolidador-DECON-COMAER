@@ -346,3 +346,41 @@ def test_numeros_de_pagina_em_cache_nao_ficam_defasados(saida):
         runs = xp(h, "./w:r")
         sep = next(i for i, r in enumerate(runs) if xp(r, "./w:fldChar[@w:fldCharType='separate']"))
         assert "".join(txt(r) for r in runs[sep + 1:]) == "", txt(h)
+
+
+def test_quebras_de_linha_do_texto_viram_paragrafos_para_nao_esticar_a_justificacao(project_completo):
+    p = project_completo.model_copy(deep=True)
+    alvo = next(b for b in p.fontes["BP"].notas if b.kind == "paragraph" and any("\n" in r.text for r in b.runs))
+    original = "".join(r.text for r in alvo.runs)
+    doc = docx.Document(io.BytesIO(export_docx(p)))
+    kids = body_children(doc)
+    i = heading_index(doc, "NOTAS EXPLICATIVAS")
+    zona = kids[i + 1:]
+    assert not [b for e in zona for b in xp(e, ".//w:br") if b.get(f"{{{W}}}type") in (None, "textWrapping")]
+    textos = [paragraph_text(e) for e in zona if e.tag.endswith("}p")]
+    trechos = original.split("\n")
+    assert any(textos[k:k + len(trechos)] == trechos for k in range(len(textos)))
+
+
+def test_campos_do_sumario_e_da_lista_marcados_para_atualizar_ao_abrir(saida):
+    campos = [p for p in xp(saida[1].element, "//w:p")
+              if any(s in "".join(xp(p, ".//w:instrText/text()")) for s in ("TOC \\o", "TOC \\h \\z \\c"))]
+    assert len(campos) == 2
+    for p in campos:
+        assert xp(p, ".//w:fldChar[@w:fldCharType='begin']/@w:dirty")[0] == "true"
+
+
+def test_projeto_antigo_salvo_no_navegador_tambem_exporta_com_links(project_completo):
+    antigo = project_completo.model_copy(deep=True)
+    antigo.versao = 1
+    for t in [t for f in antigo.fontes.values() for t in f.demo_tables] + [antigo.dmpl_tabela]:
+        for r in t.rows:
+            for c in r.cells:
+                c.ne_ref = c.link = None
+    for blocos in [f.notas for f in antigo.fontes.values()] + [antigo.dmpl_notas]:
+        for b in blocos:
+            if b.kind == "heading":
+                b.origem_numero = None
+    doc = docx.Document(io.BytesIO(export_docx(antigo)))
+    tabelas = [e for e in zona_demonstracoes(doc) if e.tag.endswith("}tbl")]
+    assert len([h for t in tabelas for h in xp(t, ".//w:hyperlink")]) >= 25

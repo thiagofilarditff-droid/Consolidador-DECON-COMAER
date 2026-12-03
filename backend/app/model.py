@@ -11,6 +11,7 @@ ORDEM_FONTES: tuple[TipoFonte, ...] = ("BP", "DVP", "BO", "BF", "DFC")
 TABELAS_DEMO: dict[TipoFonte, int] = {"BP": 5, "DVP": 1, "BO": 4, "BF": 1, "DFC": 1}
 Paleta = Literal["azul", "verde", "grafite"]
 UNIDADE = "R$ milhares"
+VERSAO = 2  # 2: coluna NE com ne_ref/link e títulos com origem_numero
 
 
 class Run(BaseModel):
@@ -85,6 +86,7 @@ class Fonte(BaseModel):
 
 
 class Project(BaseModel):
+    versao: int = 1  # projetos salvos antes da versão 2 não trazem este campo
     id: str
     criado_em: datetime
     salvo_em: datetime | None = None

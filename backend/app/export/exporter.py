@@ -231,6 +231,30 @@ def _update_fields_on_open(doc) -> None:
     settings.append(node)
 
 
+def _linhas(runs: list[Run]) -> list[list[Run]]:
+    """Divide o texto nas quebras de linha manuais: cada trecho vira um parágrafo. No Word, a linha que antecede
+    uma quebra manual é esticada pela justificação (espaços enormes entre as palavras); fim de parágrafo não."""
+    linhas: list[list[Run]] = [[]]
+    for r in runs:
+        for i, t in enumerate(r.text.split("\n")):
+            if i:
+                linhas.append([])
+            if t:
+                linhas[-1].append(Run(text=t, bold=r.bold, italic=r.italic))
+    return linhas
+
+
+def _marcar_campos_para_atualizar(doc) -> None:
+    """Sumário e Lista de Tabelas: o Word recalcula (inclusive os números de página) ao abrir."""
+    for p in doc.element.iter(qn("w:p")):
+        instr = "".join(i.text or "" for i in p.iter(qn("w:instrText")))
+        if "TOC \\o" in instr or "TOC \\h \\z \\c" in instr:
+            for f in p.iter(qn("w:fldChar")):
+                if f.get(qn("w:fldCharType")) == "begin":
+                    f.set(qn("w:dirty"), "true")
+                    break
+
+
 def export_docx(project: Project) -> bytes:
     p = renumber(project)
     if p.periodo is None:
@@ -294,7 +318,8 @@ def export_docx(project: Project) -> bytes:
             put(para)
             toc_entries.append(TocEntry(b.level, b.numero, b.text, anchor))
         elif b.kind == "paragraph":
-            put(make_paragraph(b.runs, A.body_ppr, A.body_rpr))
+            for linha in _linhas(b.runs):
+                put(make_paragraph(linha, A.body_ppr, A.body_rpr))
         else:
             put(render_table(b, paleta, width_twips=largura_nota, kind="nota"))
             if b.fonte:
@@ -323,6 +348,7 @@ def export_docx(project: Project) -> bytes:
     _formatar_fonte_siafi(doc)
     _fonte_para_segoe_ui(doc)
     _limpar_paginas_em_cache(doc)
+    _marcar_campos_para_atualizar(doc)
     _update_fields_on_open(doc)
     buf = io.BytesIO()
     doc.save(buf)

@@ -1,13 +1,25 @@
-from app.model import ORDEM_FONTES, Project
+from app.model import ORDEM_FONTES, VERSAO, Project
+from app.ne import marcar_ne
 
 
-def ne_coluna(t) -> int | None:
-    """Índice da coluna "NE" (cabeçalho nas primeiras linhas), ou None."""
-    for r in t.rows[:3]:
-        for i, c in enumerate(r.cells):
-            if c.text.strip() == "NE":
-                return i
-    return None
+def _migrar(p: Project, ordem: list) -> None:
+    """Projeto salvo no navegador por uma versão anterior: deduz, da posição, o número que cada título tinha na
+    origem e o que cada linha da coluna NE citava (o texto dessa coluna ainda é o número da origem)."""
+    n1 = n2 = 0
+    for blocos in ordem:
+        for b in blocos:
+            if b.kind != "heading":
+                continue
+            if b.level == 1:
+                n1, n2 = n1 + 1, 0
+                b.origem_numero = b.origem_numero or str(n1)
+            else:
+                n2 += 1
+                b.origem_numero = b.origem_numero or f"{n1}.{n2}"
+    for tipo, f in p.fontes.items():
+        marcar_ne(tipo, f.demo_tables)
+    marcar_ne("DMPL", [p.dmpl_tabela])
+    p.versao = VERSAO
 
 
 def renumber(project: Project) -> Project:
@@ -27,6 +39,8 @@ def renumber(project: Project) -> Project:
             elif b.kind == "table":
                 tab += 1
                 b.numero = tab
+    if p.versao < VERSAO:
+        _migrar(p, ordem)
     por_origem = {}
     for blocos in ordem:
         for b in blocos:
