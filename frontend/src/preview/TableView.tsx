@@ -24,8 +24,10 @@ export default function TableView({ table, kind, onChange }: Props) {
   }
   const alinhar = (cell: Cell, c: number) => (cell.align !== "left" ? cell.align : c === 0 ? "left" : "right");
 
+  const minLargura = Math.max(table.widths.length, 2) * (kind === "demo" ? 92 : 78);  // evita colunas espremidas/sobrepostas
   return (
-    <table className={`tbl tbl-${kind}`}>
+    <div className="rolagem">
+    <table className={`tbl tbl-${kind}`} style={{ minWidth: minLargura }}>
       {kind === "nota" && table.numero != null && (
         <caption>
           <span>Tabela {table.numero} — {table.caption}</span>
@@ -50,5 +52,6 @@ export default function TableView({ table, kind, onChange }: Props) {
       </tbody>
       {table.fonte && <tfoot><tr><td colSpan={99} className="fonte">{table.fonte}</td></tr></tfoot>}
     </table>
+    </div>
   );
 }

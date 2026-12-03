@@ -1,7 +1,7 @@
 :root { --azul: #285f98; --borda: #c9d3e0; --fundo: #f4f6f9; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: var(--fundo); color: #1b2430; }
-.app { max-width: 1200px; margin: 0 auto; padding: 16px; }
+.app { max-width: 1760px; margin: 0 auto; padding: 12px 14px; }
 h1 { font-size: 1.25rem; margin: 0 0 8px; color: var(--azul); }
 .barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 button { padding: 8px 14px; border: 1px solid var(--azul); background: #fff; color: var(--azul); border-radius: 6px; cursor: pointer; }
