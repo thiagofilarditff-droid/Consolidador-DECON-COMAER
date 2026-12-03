@@ -332,7 +332,7 @@ def test_numeros_da_coluna_ne_viram_hyperlink_para_a_nota(saida):
     # BP, Ativo: "Caixa e Equivalentes de Caixa" -> nota 1 (1º título das notas)
     linha = next(r for r in xp(tabelas[0], "./w:tr") if txt(r).startswith("Caixa e Equivalentes de Caixa"))
     h = xp(linha, ".//w:hyperlink")[0]
-    assert txt(h) == "1" and h.get(f"{{{W}}}anchor") == "_TocNota001"
+    assert txt(h) == "1" and h.get(f"{{{W}}}anchor") == "_RefNota001"
     assert xp(h, ".//w:rStyle/@w:val") == ["Hyperlink"]
     # "Demais Créditos…" também aponta para a nota de Créditos a Curto Prazo (2)
     linha = next(r for r in xp(tabelas[0], "./w:tr") if txt(r).startswith("Demais Créditos e Valores a Curto Prazo"))
@@ -384,3 +384,17 @@ def test_projeto_antigo_salvo_no_navegador_tambem_exporta_com_links(project_comp
     doc = docx.Document(io.BytesIO(export_docx(antigo)))
     tabelas = [e for e in zona_demonstracoes(doc) if e.tag.endswith("}tbl")]
     assert len([h for t in tabelas for h in xp(t, ".//w:hyperlink")]) >= 25
+
+
+def test_links_da_coluna_ne_nao_usam_marcadores_que_o_word_apaga(saida):
+    """O Word remove os marcadores '_Toc…' ao atualizar o Sumário; os links da coluna NE usam '_RefNota…'."""
+    doc = saida[1]
+    tabelas = [e for e in zona_demonstracoes(doc) if e.tag.endswith("}tbl")]
+    ancoras = {h.get(f"{{{W}}}anchor") for t in tabelas for h in xp(t, ".//w:hyperlink")}
+    assert len(ancoras) >= 15
+    assert not [a for a in ancoras if a.startswith("_Toc")]
+    marcadores = set(xp(doc.element, "//w:bookmarkStart/@w:name"))
+    assert ancoras <= marcadores
+    # cada título de nota tem o marcador do Sumário e o do link (mesmo parágrafo)
+    titulo = next(p for p in xp(doc.element, "//w:p") if xp(p, "./w:bookmarkStart[@w:name='_RefNota001']"))
+    assert xp(titulo, "./w:bookmarkStart[@w:name='_TocNota001']")

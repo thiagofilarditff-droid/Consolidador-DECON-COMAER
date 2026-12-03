@@ -272,6 +272,8 @@ def export_docx(project: Project) -> bytes:
     # âncora (marcador) de cada título de nota, usada também pelos links da coluna NE das demonstrações
     blocos = [b for t in ORDEM_FONTES for b in p.fontes[t].notas] + list(p.dmpl_notas)
     ancoras = {b.id: f"_TocNota{n:03d}" for n, b in enumerate((b for b in blocos if b.kind == "heading"), 1)}
+    # Os marcadores "_Toc…" são apagados pelo Word ao atualizar o Sumário: os links da coluna NE usam "_Ref…"
+    ancoras_ne = {i: a.replace("_TocNota", "_RefNota") for i, a in ancoras.items()}
 
     # --- demonstrações: substitui cada slot do modelo ---
     slots = list(A.demo_tables)
@@ -281,7 +283,7 @@ def export_docx(project: Project) -> bytes:
         for k, slot_i in enumerate(idxs):
             slot = slots[slot_i]
             if k < len(tabelas):
-                _replace_slot(slot, [render_table(tabelas[k], paleta, width_twips=_grid_width(slot), kind="demo", anchors=ancoras)])
+                _replace_slot(slot, [render_table(tabelas[k], paleta, width_twips=_grid_width(slot), kind="demo", anchors=ancoras_ne)])
             else:  # slot excedente (BF: um quadro só): remove o slot e o parágrafo vazio entre os dois
                 prev = slot.getprevious()
                 while prev is not None and _is_empty_paragraph(prev):
@@ -290,7 +292,7 @@ def export_docx(project: Project) -> bytes:
                     prev = nxt
                 slot.getparent().remove(slot)
     dmpl = slots[SLOT_DMPL]
-    _replace_slot(dmpl, [render_table(p.dmpl_tabela, paleta, width_twips=_grid_width(dmpl), kind="demo", anchors=ancoras)])
+    _replace_slot(dmpl, [render_table(p.dmpl_tabela, paleta, width_twips=_grid_width(dmpl), kind="demo", anchors=ancoras_ne)])
 
     # --- notas: reescreve toda a zona após "NOTAS EXPLICATIVAS" ---
     for e in A.notes_zone:
@@ -315,6 +317,7 @@ def export_docx(project: Project) -> bytes:
             anchor = ancoras[b.id]
             para = make_paragraph([Run(text=b.text)], h1_ppr if b.level == 1 else h2_ppr)
             add_bookmark(para, anchor, 20000 + seq)
+            add_bookmark(para, ancoras_ne[b.id], 30000 + seq)
             put(para)
             toc_entries.append(TocEntry(b.level, b.numero, b.text, anchor))
         elif b.kind == "paragraph":
