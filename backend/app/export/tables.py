@@ -12,6 +12,7 @@ from app.export.paletas import Paleta
 from app.model import UNIDADE, Cell, Run, TableBlock
 
 
+LARGURA_UNIDADE = 1700  # twips para "R$ milhares" em 11 pt sem quebrar
 TAM_TABELA = 22  # 11 pt (rubricas, valores e "R$ milhares"); o título da tabela continua em 12 pt
 _NUMERICO = re.compile(r"^\(?-?[\d.,]+\)?%?$")
 _TWIPS_POR_CARACTERE = 126  # dígito em negrito, 11 pt, Segoe UI (com folga)
@@ -80,7 +81,7 @@ def _cell_rpr(bold: bool, italic: bool, color: str, size: int | None = None):
 
 
 def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta, keep_next: bool = False,
-        anchors: dict[str, str] | None = None):
+        anchors: dict[str, str] | None = None, ultima: bool = False):
     tc = el("w:tc")
     pr = sub(tc, "w:tcPr")
     sub(pr, "w:tcW", w=width, type="dxa")
@@ -91,15 +92,15 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
         if cell.vmerge == "restart":
             v.set("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val", "restart")
     borders = sub(pr, "w:tcBorders")
-    if kind == "demo":
-        for side in ("top", "left", "bottom", "right"):
+    for side in ("top", "left", "bottom", "right"):
+        if ultima and side in ("top", "bottom"):  # última linha da tabela: linha em cima e embaixo
+            sub(borders, "w:" + side, val="single", sz=4, space=0, color=paleta.border_color)
+        elif side == "bottom" and role == "header" and kind == "nota":
+            sub(borders, "w:bottom", val="single", sz=4, space=0, color=paleta.border_color)
+        elif kind == "demo":
             sub(borders, "w:" + side, val="none", sz=0, space=0, color="FFFFFF")
-    else:
-        for side in ("top", "left", "bottom", "right"):
-            if side == "bottom" and role == "header":
-                sub(borders, "w:bottom", val="single", sz=4, space=0, color=paleta.border_color)
-            else:
-                sub(borders, "w:" + side, val="nil")
+        else:
+            sub(borders, "w:" + side, val="nil")
     if role == "header":
         fill = paleta.demo_header_fill if kind == "demo" else paleta.note_header_fill
         sub(pr, "w:shd", val="clear", color="auto", fill=fill)
@@ -166,7 +167,10 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         tr = sub(tbl, "w:tr")
         sub(sub(tr, "w:trPr"), "w:trHeight", val=74)
         n = len(widths)
-        span = max(n - 1, 1)
+        k = 1  # colunas ocupadas pela unidade: as necessárias para "R$ milhares" caber numa linha só
+        while k < n - 1 and sum(widths[-k:]) < LARGURA_UNIDADE:
+            k += 1
+        span = max(n - k, 1)
         tc = sub(tr, "w:tc")
         tcpr = sub(tc, "w:tcPr")
         sub(tcpr, "w:tcW", w=sum(widths[:span]), type="dxa")
@@ -189,7 +193,9 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         if n > 1:
             tc2 = sub(tr, "w:tc")
             pr2 = sub(tc2, "w:tcPr")
-            sub(pr2, "w:tcW", w=widths[-1], type="dxa")
+            sub(pr2, "w:tcW", w=sum(widths[span:]), type="dxa")
+            if n - span > 1:
+                sub(pr2, "w:gridSpan", val=n - span)
             bd2 = sub(pr2, "w:tcBorders")
             for side in ("top", "left", "bottom", "right"):
                 sub(bd2, "w:" + side, val="nil")
@@ -202,6 +208,10 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
             sub(rpr_un, "w:szCs", val=TAM_TABELA)
             p2.append(text_run(UNIDADE, rpr_un))
 
+    # a linha "Fonte: …" que algumas tabelas trazem dentro da própria tabela (DMPL) não é a última linha de dados
+    i_ultima = len(t.rows) - 1
+    while i_ultima > 0 and t.rows[i_ultima].cells[0].text.strip().startswith("Fonte"):
+        i_ultima -= 1
     for r_i, row in enumerate(t.rows):
         tr = sub(tbl, "w:tr")
         trpr = sub(tr, "w:trPr")
@@ -212,6 +222,7 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         for cell in row.cells:
             span_w = sum(widths[col: col + cell.span]) or widths[-1]
             tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta, anchors=anchors,
+                         ultima=(r_i == i_ultima and row.role != "header"),
                          keep_next=(kind == "demo" and r_i == len(t.rows) - 1)))
             col += cell.span
     return tbl

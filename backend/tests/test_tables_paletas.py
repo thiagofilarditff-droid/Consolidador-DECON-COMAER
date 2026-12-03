@@ -114,3 +114,43 @@ def test_ultima_linha_da_demonstracao_fica_junto_da_fonte(tab_demo):
     assert all(xp(p, "./w:pPr/w:keepNext") for p in xp(linhas[-1], ".//w:p"))
     assert not xp(linhas[0], ".//w:p/w:pPr/w:keepNext")
     assert set(xp(demo, ".//w:tcMar/w:top/@w:w")) == {"20"}
+
+
+def _bordas(tc):
+    return {lado: (xp(tc, f"./w:tcPr/w:tcBorders/w:{lado}/@w:val") or [None])[0] for lado in ("top", "bottom")}
+
+
+@pytest.mark.parametrize("kind", ["demo", "nota"])
+def test_ultima_linha_com_borda_em_cima_e_embaixo(tab_demo, tab_nota, kind):
+    t = tab_demo if kind == "demo" else tab_nota
+    el = render_table(t, PALETAS["verde"], width_twips=10486, kind=kind)
+    linhas = xp(el, "./w:tr")
+    for tc in xp(linhas[-1], "./w:tc"):
+        assert _bordas(tc) == {"top": "single", "bottom": "single"}
+        assert set(xp(tc, "./w:tcPr/w:tcBorders/*[self::w:top or self::w:bottom]/@w:color")) == {PALETAS["verde"].border_color}
+    for tr in linhas[2:-1]:  # linhas do meio não ganham linha
+        assert all(b["bottom"] != "single" for b in map(_bordas, xp(tr, "./w:tc")))
+
+
+def test_borda_vai_na_ultima_linha_de_dados_e_nao_na_linha_fonte_da_dmpl(project_completo):
+    t = project_completo.dmpl_tabela
+    assert t.rows[-1].cells[0].text.startswith("Fonte")
+    el = render_table(t, PALETAS["azul"], width_twips=10488, kind="demo")
+    linhas = xp(el, "./w:tr")
+    assert all(_bordas(tc)["bottom"] == "single" for tc in xp(linhas[-2], "./w:tc"))
+    assert all(_bordas(tc)["bottom"] != "single" for tc in xp(linhas[-1], "./w:tc"))
+
+
+def test_unidade_r_milhares_nao_quebra_em_coluna_estreita(tab_nota):
+    from app.model import Cell, Row, TableBlock
+    t = TableBlock(id="x", caption="Teste", numero=3, widths=[4000, 2000, 2000, 1100, 1100], rows=[
+        Row(role="header", cells=[Cell(text=""), Cell(text="2026"), Cell(text="2025"), Cell(text="AH (%)"), Cell(text="AV (%)")]),
+        Row(role="body", cells=[Cell(text="a"), Cell(text="1"), Cell(text="2"), Cell(text="3"), Cell(text="4")])])
+    el = render_table(t, PALETAS["azul"], width_twips=10200, kind="nota")
+    legenda = xp(el, "./w:tr[1]/w:tc")
+    assert len(legenda) == 2
+    unidade_w = int(xp(legenda[1], "./w:tcPr/w:tcW/@w:w")[0])
+    assert unidade_w >= 1600 and xp(legenda[1], "./w:tcPr/w:noWrap")
+    span_titulo = int((xp(legenda[0], "./w:tcPr/w:gridSpan/@w:val") or ["1"])[0])
+    span_unidade = int((xp(legenda[1], "./w:tcPr/w:gridSpan/@w:val") or ["1"])[0])
+    assert span_titulo + span_unidade == 5
