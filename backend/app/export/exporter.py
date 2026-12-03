@@ -64,8 +64,11 @@ def _e_quebra_de_pagina(e) -> bool:
 
 
 def _e_vazio_simples(e) -> bool:
+    """Parágrafo sem nada: sem texto, seção, desenho, quebra, campo (ex.: fim do Sumário) nem marcador."""
     return (e.tag == qn("w:p") and not "".join(e.itertext()).strip() and e.find(".//" + qn("w:sectPr")) is None
-            and e.find(".//" + qn("w:drawing")) is None and not _e_quebra_de_pagina(e))
+            and e.find(".//" + qn("w:drawing")) is None and not _e_quebra_de_pagina(e)
+            and e.find(".//" + qn("w:fldChar")) is None and e.find(".//" + qn("w:instrText")) is None
+            and e.find(".//" + qn("w:bookmarkStart")) is None)
 
 
 def _e_so_secao(e) -> bool:
@@ -160,13 +163,58 @@ def _fonte_para_segoe_ui(doc) -> None:
     # faixa de tema (minor/major) também aponta para outra fonte: runs sem rFonts herdam do padrão acima
 
 
-def _fonte_siafi_9pt(doc) -> None:
+def _negrito(run, ligado: bool) -> None:
+    rpr = get_or_add_rpr(run)
+    italico = rpr.find(qn("w:i")) is not None
+    from app.export.ooxml import _apply_flags
+    _apply_flags(rpr, ligado, italico)
+
+
+def _formatar_fonte_siafi(doc) -> None:
+    """Linhas "Fonte: SIAFI…": 9 pt e só a palavra "Fonte" em negrito."""
     for p in doc.element.iter(qn("w:p")):
-        if "".join(t.text or "" for t in p.iter(qn("w:t"))).strip().startswith("Fonte: SIAFI"):
-            for r in p.findall(qn("w:r")):
-                rpr = get_or_add_rpr(r)
-                set_ordered(rpr, el("w:sz", val=18), RPR_ORDER)
-                set_ordered(rpr, el("w:szCs", val=18), RPR_ORDER)
+        if not "".join(t.text or "" for t in p.iter(qn("w:t"))).strip().startswith("Fonte: SIAFI"):
+            continue
+        runs = [r for r in p.findall(qn("w:r")) if r.find(qn("w:t")) is not None and (r.find(qn("w:t")).text or "").strip()]
+        primeiro = runs[0]
+        t = primeiro.find(qn("w:t"))
+        xml_space = "{http://www.w3.org/XML/1998/namespace}space"
+        brancos = len(t.text) - len(t.text.lstrip())
+        if brancos:  # espaços antes de "Fonte" ficam num run à parte, sem negrito
+            antes = deepcopy(primeiro)
+            antes.find(qn("w:t")).text = t.text[:brancos]
+            antes.find(qn("w:t")).set(xml_space, "preserve")
+            t.text = t.text[brancos:]
+            primeiro.addprevious(antes)
+            _negrito(antes, False)
+        if t.text.startswith("Fonte") and len(t.text) > len("Fonte"):
+            resto = deepcopy(primeiro)
+            resto.find(qn("w:t")).text = t.text[len("Fonte"):]
+            resto.find(qn("w:t")).set(xml_space, "preserve")
+            t.text = "Fonte"
+            primeiro.addnext(resto)
+            runs.insert(1, resto)
+        for i, r in enumerate(runs):
+            _negrito(r, i == 0)
+        for r in p.findall(qn("w:r")):
+            rpr = get_or_add_rpr(r)
+            set_ordered(rpr, el("w:sz", val=18), RPR_ORDER)
+            set_ordered(rpr, el("w:szCs", val=18), RPR_ORDER)
+
+
+def _limpar_paginas_em_cache(doc) -> None:
+    """Os números de página guardados nas entradas do modelo pertencem a outro documento; o Word os recalcula."""
+    for h in doc.element.iter(qn("w:hyperlink")):
+        if not any("PAGEREF" in (i.text or "") for i in h.iter(qn("w:instrText"))):
+            continue
+        depois_do_separador = False
+        for r in h.findall(qn("w:r")):
+            f = r.find(qn("w:fldChar"))
+            if f is not None and f.get(qn("w:fldCharType")) == "separate":
+                depois_do_separador = True
+            elif depois_do_separador:
+                for t in r.findall(qn("w:t")):
+                    t.text = ""
 
 
 def _update_fields_on_open(doc) -> None:
@@ -197,6 +245,10 @@ def export_docx(project: Project) -> bytes:
 
     _set_trimestre(doc, A, rotulo(p.periodo))
 
+    # âncora (marcador) de cada título de nota, usada também pelos links da coluna NE das demonstrações
+    blocos = [b for t in ORDEM_FONTES for b in p.fontes[t].notas] + list(p.dmpl_notas)
+    ancoras = {b.id: f"_TocNota{n:03d}" for n, b in enumerate((b for b in blocos if b.kind == "heading"), 1)}
+
     # --- demonstrações: substitui cada slot do modelo ---
     slots = list(A.demo_tables)
     for tipo in ORDEM_FONTES:
@@ -205,7 +257,7 @@ def export_docx(project: Project) -> bytes:
         for k, slot_i in enumerate(idxs):
             slot = slots[slot_i]
             if k < len(tabelas):
-                _replace_slot(slot, [render_table(tabelas[k], paleta, width_twips=_grid_width(slot), kind="demo")])
+                _replace_slot(slot, [render_table(tabelas[k], paleta, width_twips=_grid_width(slot), kind="demo", anchors=ancoras)])
             else:  # slot excedente (BF: um quadro só): remove o slot e o parágrafo vazio entre os dois
                 prev = slot.getprevious()
                 while prev is not None and _is_empty_paragraph(prev):
@@ -214,11 +266,14 @@ def export_docx(project: Project) -> bytes:
                     prev = nxt
                 slot.getparent().remove(slot)
     dmpl = slots[SLOT_DMPL]
-    _replace_slot(dmpl, [render_table(p.dmpl_tabela, paleta, width_twips=_grid_width(dmpl), kind="demo")])
+    _replace_slot(dmpl, [render_table(p.dmpl_tabela, paleta, width_twips=_grid_width(dmpl), kind="demo", anchors=ancoras)])
 
     # --- notas: reescreve toda a zona após "NOTAS EXPLICATIVAS" ---
     for e in A.notes_zone:
         e.getparent().remove(e)
+    h1_ppr, h2_ppr = deepcopy(A.h1_ppr), deepcopy(A.h2_ppr)
+    for ppr in (h1_ppr, h2_ppr):
+        set_ordered(ppr, el("w:spacing", before=240), PPR_ORDER)  # 12 pt de espaço acima do título da nota
     cursor = A.notes_heading
     toc_entries: list[TocEntry] = []
     lot_items: list[tuple[int, str, str]] = []
@@ -230,12 +285,11 @@ def export_docx(project: Project) -> bytes:
         cursor.addnext(e)
         cursor = e
 
-    blocos = [b for t in ORDEM_FONTES for b in p.fontes[t].notas] + list(p.dmpl_notas)
     for b in blocos:
         if b.kind == "heading":
             seq += 1
-            anchor = f"_TocNota{seq:03d}"
-            para = make_paragraph([Run(text=b.text)], A.h1_ppr if b.level == 1 else A.h2_ppr)
+            anchor = ancoras[b.id]
+            para = make_paragraph([Run(text=b.text)], h1_ppr if b.level == 1 else h2_ppr)
             add_bookmark(para, anchor, 20000 + seq)
             put(para)
             toc_entries.append(TocEntry(b.level, b.numero, b.text, anchor))
@@ -266,8 +320,9 @@ def export_docx(project: Project) -> bytes:
 
     _fixar_altura_do_enchimento_da_capa(A)
     _ajustar_quebras(doc)
-    _fonte_siafi_9pt(doc)
+    _formatar_fonte_siafi(doc)
     _fonte_para_segoe_ui(doc)
+    _limpar_paginas_em_cache(doc)
     _update_fields_on_open(doc)
     buf = io.BytesIO()
     doc.save(buf)

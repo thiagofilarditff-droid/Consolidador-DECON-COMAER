@@ -7,13 +7,14 @@ export interface Run { text: string; bold: boolean; italic: boolean }
 export interface Cell {
   text: string; bold: boolean; italic: boolean;
   align: "left" | "center" | "right"; indent: number; span: number; vmerge: "restart" | "continue" | null;
+  ne_ref: string | null; link: string | null;
 }
 export interface Row { role: "header" | "total" | "body"; cells: Cell[] }
 export interface TableBlock {
   kind: "table"; id: string; caption: string | null; fonte: string | null;
   widths: number[]; rows: Row[]; numero: number | null;
 }
-export interface HeadingBlock { kind: "heading"; id: string; level: 1 | 2; text: string; numero: string | null }
+export interface HeadingBlock { kind: "heading"; id: string; level: 1 | 2; text: string; numero: string | null; origem_numero: string | null }
 export interface ParagraphBlock { kind: "paragraph"; id: string; runs: Run[]; pendencias: string[] }
 export type Block = HeadingBlock | ParagraphBlock | TableBlock;
 

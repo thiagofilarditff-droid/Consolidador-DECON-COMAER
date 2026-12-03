@@ -39,8 +39,10 @@ export default function TableView({ table, kind, onChange }: Props) {
               <td key={c} colSpan={cell.span} rowSpan={cell.vmerge === "restart" ? rowSpanDe(table, r, c) : 1}
                 style={{ textAlign: alinhar(cell, c), paddingLeft: c === 0 && cell.indent ? cell.indent / 20 + 4 : undefined,
                   fontWeight: cell.bold || row.role === "header" ? 700 : 400, fontStyle: cell.italic ? "italic" : undefined }}>
-                <Editable value={cell.text} multiline={false} onChange={(v) => editar(r, c, v)}
-                  testId={`cell-${table.id}-${r}-${c}`} readOnly={!onChange} />
+                {cell.link && cell.text
+                  ? <a className="ne-link" href={`#bloco-${cell.link}`} data-testid={`ne-${table.id}-${r}-${c}`}>{cell.text}</a>
+                  : <Editable value={cell.text} multiline={false} onChange={(v) => editar(r, c, v)}
+                      testId={`cell-${table.id}-${r}-${c}`} readOnly={!onChange} />}
               </td>
             ))}
           </tr>

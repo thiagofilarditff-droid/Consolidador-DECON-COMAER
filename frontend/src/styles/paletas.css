@@ -10,3 +10,5 @@
 .tbl caption { text-align: left; font-weight: 600; color: var(--acento); padding: 4px 0; }
 .tbl caption .unidade { float: right; font-weight: 400; color: #333; }
 .tbl .fonte { font-size: .75rem; color: #444; padding-top: 4px; }
+
+.tbl .ne-link { color: #0b5cad; text-decoration: underline; }

@@ -273,3 +273,76 @@ def test_enchimento_da_capa_tem_altura_independente_da_fonte(saida):
     assert len(vazios) > 10
     for e in vazios:
         assert xp(e, "./w:pPr/w:spacing/@w:lineRule") == ["exact"], "enchimento da capa deve ter linha fixa"
+
+
+def test_12pt_antes_do_titulo_de_cada_nota(saida):
+    doc = saida[1]
+    i = heading_index(doc, "NOTAS EXPLICATIVAS")
+    titulos = [k for k in body_children(doc)[i + 1:]
+               if k.tag.endswith("}p") and style_name(k, doc) in ("Heading 1", "Heading 2")]
+    assert len(titulos) >= 21
+    for t in titulos:
+        assert xp(t, "./w:pPr/w:spacing/@w:before") == ["240"]
+
+
+def test_fonte_siafi_com_a_palavra_fonte_em_negrito(saida):
+    doc = saida[1]
+    alvo = [p for p in xp(doc.element, "//w:p") if txt(p).strip().startswith("Fonte: SIAFI")]
+    assert len(alvo) >= 30
+    for p in alvo:
+        runs = [r for r in xp(p, "./w:r") if txt(r).strip()]
+        assert txt(runs[0]) == "Fonte" and xp(runs[0], "./w:rPr/w:b"), txt(p)
+        assert all(not xp(r, "./w:rPr/w:b") for r in runs[1:]), txt(p)
+
+
+def test_r_milhares_dos_quadros_em_11pt(saida):
+    doc = saida[1]
+    zona = zona_demonstracoes(doc)
+    alvo = [p for p in zona if p.tag.endswith("}p") and txt(p).strip() == "R$ milhares"]
+    assert len(alvo) >= 10
+    for p in alvo:
+        assert all(xp(r, "./w:rPr/w:sz/@w:val") == ["22"] for r in xp(p, "./w:r") if txt(r))
+
+
+def test_campos_do_word_balanceados_e_sumario_terminado(saida):
+    """Regressão: o fim do campo do Sumário (parágrafo 'vazio' com fldChar end) tinha sido removido."""
+    x = etree.tostring(saida[1].element, encoding="unicode")
+    b, s, e = (len(re.findall(f'fldCharType="{t}"', x)) for t in ("begin", "separate", "end"))
+    assert b == s == e and b > 100
+    toc = next(p for p in xp(saida[1].element, "//w:p") if "TOC \\o" in "".join(xp(p, ".//w:instrText/text()")))
+    # o campo aberto neste parágrafo precisa fechar depois do último item do sumário
+    depois = toc.getnext()
+    fechou = False
+    while depois is not None:
+        if xp(depois, ".//w:fldChar[@w:fldCharType='end']") and not xp(depois, ".//w:hyperlink"):
+            fechou = True
+            break
+        depois = depois.getnext()
+    assert fechou
+
+
+def test_numeros_da_coluna_ne_viram_hyperlink_para_a_nota(saida):
+    doc = saida[1]
+    zona = zona_demonstracoes(doc)
+    tabelas = [e for e in zona if e.tag.endswith("}tbl")]
+    links = [h for t in tabelas for h in xp(t, ".//w:hyperlink")]
+    assert len(links) >= 25
+    marcadores = set(xp(doc.element, "//w:bookmarkStart/@w:name"))
+    assert all(h.get(f"{{{W}}}anchor") in marcadores for h in links)
+    # BP, Ativo: "Caixa e Equivalentes de Caixa" -> nota 1 (1º título das notas)
+    linha = next(r for r in xp(tabelas[0], "./w:tr") if txt(r).startswith("Caixa e Equivalentes de Caixa"))
+    h = xp(linha, ".//w:hyperlink")[0]
+    assert txt(h) == "1" and h.get(f"{{{W}}}anchor") == "_TocNota001"
+    assert xp(h, ".//w:rStyle/@w:val") == ["Hyperlink"]
+    # "Demais Créditos…" também aponta para a nota de Créditos a Curto Prazo (2)
+    linha = next(r for r in xp(tabelas[0], "./w:tr") if txt(r).startswith("Demais Créditos e Valores a Curto Prazo"))
+    assert txt(xp(linha, ".//w:hyperlink")[0]) == "2"
+
+
+def test_numeros_de_pagina_em_cache_nao_ficam_defasados(saida):
+    """Os números de página do modelo são de outro documento: o cache sai vazio e o Word preenche ao abrir."""
+    doc = saida[1]
+    for h in xp(doc.element, "//w:hyperlink[.//w:instrText[contains(., 'PAGEREF')]]"):
+        runs = xp(h, "./w:r")
+        sep = next(i for i, r in enumerate(runs) if xp(r, "./w:fldChar[@w:fldCharType='separate']"))
+        assert "".join(txt(r) for r in runs[sep + 1:]) == "", txt(h)

@@ -59,3 +59,13 @@ def test_cross_reference_warning():
     items = [RawParagraph(text=t, runs=[Run(text=t)])]
     _, av = parse_notes("BO", items)
     assert sum("Referência a número" in a.mensagem for a in av) == 2
+
+
+def test_numero_de_origem_dos_titulos(fontes):
+    bp, _ = notes_of(fontes, "BP")
+    h1 = [b for b in bp if b.kind == "heading" and b.level == 1]
+    assert [h.origem_numero for h in h1] == [str(i) for i in range(1, 16)]
+    bo, _ = notes_of(fontes, "BO")
+    assert [b.origem_numero for b in bo if b.kind == "heading"] == ["17", "17.1", "17.2", "18", "18.1", "18.2"]
+    dvp, _ = notes_of(fontes, "DVP")
+    assert [b.origem_numero for b in dvp if b.kind == "heading"] == ["16"]

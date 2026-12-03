@@ -54,8 +54,8 @@ def parse_notes(tipo: TipoFonte, items: list) -> tuple[list[Block], list[Aviso]]
         seq += 1
         return f"{tipo}-{seq}"
 
-    def heading(level: int, text: str):
-        blocks.append(HeadingBlock(id=nid(), level=level, text=text.strip()))
+    def heading(level: int, text: str, origem: str | None = None):
+        blocks.append(HeadingBlock(id=nid(), level=level, text=text.strip(), origem_numero=origem))
 
     def paragraph(runs: list[Run]):
         text = "".join(r.text for r in runs)
@@ -96,23 +96,23 @@ def parse_notes(tipo: TipoFonte, items: list) -> tuple[list[Block], list[Aviso]]
                 avisos.append(Aviso(nivel="info", origem=tipo, block_id=blocks[-1].id,
                                     mensagem="Título de nota repetido convertido em subtítulo"))
             else:
-                heading(1, title)
+                heading(1, title, str(n))
                 last_l1 = n
             continue
         m = _TRAVESSAO.match(t_)
         if m and len(t_) <= 120:
             title = TITULO_OVERRIDE.get((tipo, m.group(2).strip()), m.group(2))
-            heading(1, title)
+            heading(1, title, m.group(1))
             last_l1 = int(m.group(1))
             continue
         m = _SUB.match(t_)
         if m and len(t_) <= 120 and last_l1 is not None and int(m.group(1)) == last_l1:
-            heading(2, m.group(3))
+            heading(2, m.group(3), f"{m.group(1)}.{m.group(2)}")
             continue
         m = _NUM.match(t_)
         if (m and len(t_) <= 120 and not t_.endswith(".")
                 and (last_l1 is None or int(m.group(1)) == last_l1 + 1)):
-            heading(1, m.group(2))
+            heading(1, m.group(2), m.group(1))
             last_l1 = int(m.group(1))
             continue
         m = _NEGRITO.match(it.text)

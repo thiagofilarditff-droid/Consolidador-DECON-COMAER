@@ -58,4 +58,15 @@ describe("aba Prévia e edição", () => {
     await abrirPrevia();
     expect(screen.getByTestId("folha")).toHaveClass("paleta-azul");
   });
+
+  it("o número da coluna NE é um link para o título da nota", async () => {
+    await abrirPrevia();
+    const t = PROJETO.fontes.BP.demo_tables[0];
+    const r = t.rows.findIndex((x: any) => x.cells[0].text.trim() === "Caixa e Equivalentes de Caixa");
+    const link = screen.getByTestId(`ne-${t.id}-${r}-1`);
+    expect(link).toHaveTextContent("1");
+    const alvo = t.rows[r].cells[1].link;
+    expect(link).toHaveAttribute("href", `#bloco-${alvo}`);
+    expect(document.getElementById(`bloco-${alvo}`)).not.toBeNull();
+  });
 });

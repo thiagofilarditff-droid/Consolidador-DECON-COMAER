@@ -1,13 +1,54 @@
 """TableBlock -> <w:tbl>, reproduzindo a estrutura do modelo e aplicando a paleta."""
 from __future__ import annotations
 
+import re
 from typing import Literal
 
+from docx.oxml.ns import qn
 from lxml import etree
 
-from app.export.ooxml import el, field_runs, make_runs, sub, text_run, add_bookmark
+from app.export.ooxml import RPR_ORDER, add_bookmark, el, field_runs, hyperlink_anchor, make_runs, set_ordered, sub, text_run
 from app.export.paletas import Paleta
 from app.model import UNIDADE, Cell, Run, TableBlock
+
+
+TAM_TABELA = 22  # 11 pt (rubricas, valores e "R$ milhares"); o título da tabela continua em 12 pt
+_NUMERICO = re.compile(r"^\(?-?[\d.,]+\)?%?$")
+_TWIPS_POR_CARACTERE = 126  # dígito em negrito, 11 pt, Segoe UI (com folga)
+_MARGENS = 160
+
+
+def _largura_minima(t: TableBlock, ncols: int) -> list[int]:
+    """Largura mínima de cada coluna para o maior número dela caber numa linha só."""
+    maior = [0] * ncols
+    for row in t.rows:
+        col = 0
+        for cell in row.cells:
+            texto = cell.text.strip()
+            if cell.span == 1 and col < ncols and _NUMERICO.match(texto):
+                maior[col] = max(maior[col], len(texto))
+            col += cell.span
+    return [n * _TWIPS_POR_CARACTERE + _MARGENS if n else 0 for n in maior]
+
+
+def ajustar_larguras(t: TableBlock, widths: list[int]) -> list[int]:
+    """Alarga as colunas numéricas que ficariam pequenas, tirando o espaço das colunas de texto."""
+    minimo = _largura_minima(t, len(widths))
+    w = list(widths)
+    falta = sum(max(m - x, 0) for m, x in zip(minimo, w))
+    if not falta:
+        return w
+    folga = [max(x - max(m, 400), 0) for m, x in zip(minimo, w)]
+    total_folga = sum(folga)
+    if total_folga < falta:
+        return w  # não há de onde tirar: mantém as larguras do modelo
+    for i, (m, x) in enumerate(zip(minimo, w)):
+        if x < m:
+            w[i] = m
+        else:
+            w[i] = x - round(falta * folga[i] / total_folga)
+    w[w.index(max(w))] += sum(widths) - sum(w)  # corrige arredondamento
+    return w
 
 
 def _scaled(widths: list[int], total: int) -> list[int]:
@@ -33,13 +74,13 @@ def _cell_rpr(bold: bool, italic: bool, color: str, size: int | None = None):
         sub(rpr, "w:i")
         sub(rpr, "w:iCs")
     sub(rpr, "w:color", val=color)
-    if size:
-        sub(rpr, "w:sz", val=size)
-    sub(rpr, "w:szCs", val=size or 24)
+    sub(rpr, "w:sz", val=size or TAM_TABELA)
+    sub(rpr, "w:szCs", val=size or TAM_TABELA)
     return rpr
 
 
-def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta, keep_next: bool = False):
+def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Paleta, keep_next: bool = False,
+        anchors: dict[str, str] | None = None):
     tc = el("w:tc")
     pr = sub(tc, "w:tcPr")
     sub(pr, "w:tcW", w=width, type="dxa")
@@ -86,14 +127,24 @@ def _tc(cell: Cell, col: int, width: int, *, kind: str, role: str, paleta: Palet
     jc = _align(cell, col)
     if jc != "left":
         sub(ppr, "w:jc", val=jc)
-    for r in make_runs([Run(text=cell.text, bold=bold, italic=cell.italic)], _cell_rpr(False, False, color, 20 if kind == "demo" else None)):
-        p.append(r)
+    runs = make_runs([Run(text=cell.text, bold=bold, italic=cell.italic)], _cell_rpr(False, False, color))
+    if anchors and cell.link in anchors and cell.text.strip():
+        for r in runs:  # número da nota: link para o título da nota (estilo Hyperlink: azul e sublinhado)
+            rpr = r.find(qn("w:rPr"))
+            for c in rpr.findall(qn("w:color")):
+                rpr.remove(c)
+            set_ordered(rpr, el("w:rStyle", val="Hyperlink"), RPR_ORDER)
+        p.append(hyperlink_anchor(anchors[cell.link], runs))
+    else:
+        for r in runs:
+            p.append(r)
     return tc
 
 
 def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
-                 kind: Literal["demo", "nota"], bookmark_id: int | None = None) -> etree._Element:
-    widths = _scaled(t.widths, width_twips)
+                 kind: Literal["demo", "nota"], bookmark_id: int | None = None,
+                 anchors: dict[str, str] | None = None) -> etree._Element:
+    widths = ajustar_larguras(t, _scaled(t.widths, width_twips))
     tbl = el("w:tbl")
     pr = sub(tbl, "w:tblPr")
     sub(pr, "w:tblW", w=width_twips, type="dxa")
@@ -146,7 +197,10 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
             sub(pr2, "w:vAlign", val="bottom")
             p2 = sub(tc2, "w:p")
             sub(sub(p2, "w:pPr"), "w:jc", val="right")
-            p2.append(text_run(UNIDADE))
+            rpr_un = el("w:rPr")
+            sub(rpr_un, "w:sz", val=TAM_TABELA)
+            sub(rpr_un, "w:szCs", val=TAM_TABELA)
+            p2.append(text_run(UNIDADE, rpr_un))
 
     for r_i, row in enumerate(t.rows):
         tr = sub(tbl, "w:tr")
@@ -157,7 +211,7 @@ def render_table(t: TableBlock, paleta: Paleta, *, width_twips: int,
         col = 0
         for cell in row.cells:
             span_w = sum(widths[col: col + cell.span]) or widths[-1]
-            tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta,
+            tr.append(_tc(cell, col, span_w, kind=kind, role=row.role, paleta=paleta, anchors=anchors,
                          keep_next=(kind == "demo" and r_i == len(t.rows) - 1)))
             col += cell.span
     return tbl

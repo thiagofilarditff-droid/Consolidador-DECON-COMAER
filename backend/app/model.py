@@ -27,6 +27,8 @@ class Cell(BaseModel):
     indent: int = 0
     span: int = 1
     vmerge: Literal["restart", "continue"] | None = None
+    ne_ref: str | None = None   # coluna NE: número de origem da nota citada (ex.: "17.1"); o texto é recalculado
+    link: str | None = None     # id do título da nota para onde o número aponta
 
 
 class Row(BaseModel):
@@ -50,6 +52,7 @@ class HeadingBlock(BaseModel):
     level: Literal[1, 2]
     text: str
     numero: str | None = None
+    origem_numero: str | None = None  # número que o título tinha no arquivo de origem (ex.: "17.1")
 
 
 class ParagraphBlock(BaseModel):

@@ -116,3 +116,50 @@ def test_periodo_segue_o_detectado_ate_ser_escolhido(fontes):
     path = fontes["BF"]
     fonte, av = ingest_source(path.name, path.read_bytes())
     assert apply_source(p2, fonte, av).periodo.trimestre == 2
+
+
+# ---------- coluna NE das demonstrações: números e links vêm das notas, não dos arquivos de origem ----------
+
+def _cel(p, tipo, i_tabela, rotulo):
+    t = p.fontes[tipo].demo_tables[i_tabela] if tipo != "DMPL" else p.dmpl_tabela
+    col = next(c for r in t.rows[:3] for c, x in enumerate(r.cells) if x.text.strip() == "NE")
+    linha = next(r for r in t.rows if r.cells[0].text.strip().lower().startswith(rotulo.lower()))
+    return linha.cells[col]
+
+
+def _titulo(p, bloco_id):
+    todos = [b for f in p.fontes.values() for b in f.notas] + p.dmpl_notas
+    return next(b for b in todos if b.id == bloco_id)
+
+
+@pytest.mark.parametrize("tipo,tab,rotulo,numero,titulo", [
+    ("BP", 0, "Caixa e Equivalentes de Caixa", "1", "Caixa e Equivalente de Caixa"),
+    ("BP", 0, "Demais Créditos e Valores a Curto Prazo", "2", "Créditos a Curto Prazo"),
+    ("BP", 1, "Provisões a Longo Prazo", "11", "Provisões Atuariais"),
+    ("BP", 3, "Obrigações Contratuais", "15", "Obrigações Contratuais"),
+    ("DVP", 0, "RESULTADO PATRIMONIAL", "16", "Resultado Patrimonial do Exercício"),
+    ("BO", 0, "Receitas Correntes", "17.1", "Receitas Correntes"),
+    ("BO", 0, "Receitas de Capital", "17.2", "Receitas de Capital"),
+    ("BO", 1, "DESPESAS CORRENTES", "18.1", "Despesas Correntes"),
+    ("BO", 1, "DESPESAS DE CAPITAL", "18.2", "Despesas de Capital"),
+    ("BO", 1, "TOTAL", "18", "Execução Orçamentária da Despesa"),
+    ("BF", 0, "Receitas Orçamentárias", "17", "Execução Orçamentária da Receita"),
+    ("BF", 0, "Despesas Orçamentárias", "18", "Execução Orçamentária da Despesa"),
+    ("DFC", 0, "GERAÇÃO LÍQUIDA", "20", "Geração Líquida de Caixa e Equivalente de Caixa"),
+    ("DMPL", 0, "Resultado do Exercício", "16", "Resultado Patrimonial do Exercício"),
+])
+def test_ne_das_demonstracoes_aponta_para_a_nota(project_completo, tipo, tab, rotulo, numero, titulo):
+    c = _cel(project_completo, tipo, tab, rotulo)
+    assert c.text == numero and c.link
+    alvo = _titulo(project_completo, c.link)
+    assert alvo.text == titulo and alvo.numero == numero
+
+
+def test_numero_da_origem_e_ignorado_e_nota_ausente_deixa_ne_vazio(fontes):
+    p = new_project()
+    for t in ("BP", "BF"):  # BF cita as notas 17 e 18 do BO, que não foi enviado
+        f, av = ingest_source(fontes[t].name, fontes[t].read_bytes())
+        p = apply_source(p, f, av)
+    c = _cel(p, "BF", 0, "Receitas Orçamentárias")
+    assert c.text == "" and c.link is None
+    assert _cel(p, "BP", 0, "Caixa e Equivalentes de Caixa").text == "1"
